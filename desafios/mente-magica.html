@@ -1,0 +1,1581 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Mente Mágica — O Desafio que Lê o Seu Pensamento</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f2eefc;
+        --bg-deep: #e6defa;
+        --surface: #ffffff;
+        --surface-2: #f7f4ff;
+        --ink: #251b40;
+        --muted: #5f5680;
+        --line: #ddd2f5;
+        --accent: #6d28d9;
+        --accent-strong: #5b21b6;
+        --accent-soft: #ede9fe;
+        --gold: #b8860b;
+        --gold-bright: #d4a017;
+        --gold-soft: #fdf3d7;
+        --danger: #b91c1c;
+        --ok: #15803d;
+        --shadow: 0 18px 40px rgba(76, 29, 149, 0.16);
+        --radius: 20px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #140e26;
+          --bg-deep: #1d1438;
+          --surface: #221840;
+          --surface-2: #2a1e4d;
+          --ink: #f3edff;
+          --muted: #bcb0e2;
+          --line: #453468;
+          --accent: #a78bfa;
+          --accent-strong: #c4b5fd;
+          --accent-soft: #322259;
+          --gold: #e7c65a;
+          --gold-bright: #f0d47a;
+          --gold-soft: #3a2f14;
+          --danger: #fca5a5;
+          --ok: #86efac;
+          --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: "Sora", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(1100px 500px at 85% -10%, var(--bg-deep), transparent 60%),
+          radial-gradient(900px 480px at -10% 110%, var(--bg-deep), transparent 55%),
+          var(--bg);
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        min-height: 100vh;
+      }
+      button { font-family: inherit; cursor: pointer; }
+      button, [role="button"] { min-height: 44px; }
+      .wrap { max-width: 680px; margin: 0 auto; padding: 20px 16px 40px; }
+
+      /* ---------- Hero ---------- */
+      .hero { text-align: center; padding: 14px 6px 4px; }
+      .hero .ball {
+        width: 92px; height: 92px; margin: 0 auto 10px;
+        display: grid; place-items: center;
+      }
+      .hero h1 {
+        font-family: "Playfair Display", Georgia, serif;
+        font-size: clamp(1.9rem, 6.4vw, 2.9rem);
+        line-height: 1.08; margin: 0 0 10px; font-weight: 800;
+      }
+      .hero h1 em { font-style: italic; color: var(--accent); }
+      .hero p.lead { margin: 0 auto; max-width: 46ch; color: var(--muted); font-size: 1.02rem; line-height: 1.55; }
+      .hero p.lead strong { color: var(--ink); }
+
+      /* ---------- Cards & sections ---------- */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 22px 20px;
+        margin-top: 20px;
+      }
+      .card h2 {
+        font-family: "Playfair Display", Georgia, serif;
+        font-size: 1.35rem; margin: 0 0 6px; font-weight: 700;
+      }
+      .card .sub { color: var(--muted); margin: 0 0 16px; line-height: 1.5; font-size: 0.97rem; }
+
+      /* ---------- Mode picker ---------- */
+      .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (max-width: 430px) { .modes { grid-template-columns: 1fr; } }
+      .mode {
+        display: flex; align-items: center; gap: 12px; text-align: left;
+        background: var(--surface-2); color: var(--ink);
+        border: 2px solid var(--line); border-radius: 16px;
+        padding: 14px 14px; min-height: 64px;
+        transition: border-color .15s ease, background .15s ease, transform .15s ease;
+      }
+      .mode:hover { transform: translateY(-1px); }
+      .mode[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+      .mode .ic {
+        flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px;
+        display: grid; place-items: center;
+        background: var(--surface); border: 1px solid var(--line); color: var(--accent);
+      }
+      .mode .ic svg { width: 26px; height: 26px; }
+      .mode b { display: block; font-size: 1rem; }
+      .mode span { display: block; color: var(--muted); font-size: 0.83rem; line-height: 1.35; margin-top: 2px; }
+
+      /* ---------- Buttons ---------- */
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+        border: none; border-radius: 999px; font-weight: 700; font-size: 1.02rem;
+        padding: 14px 26px; min-height: 52px; text-decoration: none;
+        transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
+      }
+      .btn:active { transform: scale(0.98); }
+      .btn-primary {
+        background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+        color: #fff; box-shadow: 0 10px 24px rgba(109, 40, 217, 0.35); width: 100%;
+      }
+      @media (prefers-color-scheme: dark) { .btn-primary { color: #1d1438; } }
+      .btn-primary:hover { transform: translateY(-1px); }
+      .btn-gold {
+        background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+        color: #2a1e05; width: 100%;
+      }
+      .btn-ghost {
+        background: transparent; color: var(--accent);
+        border: 2px solid var(--line); width: 100%;
+      }
+      .btn-row { display: grid; gap: 10px; margin-top: 16px; }
+      @media (min-width: 520px) { .btn-row.two { grid-template-columns: 1fr 1fr; } }
+
+      /* ---------- How it works ---------- */
+      .steps-mini { display: grid; gap: 12px; margin: 4px 0 0; padding: 0; list-style: none; }
+      .steps-mini li { display: flex; gap: 12px; align-items: flex-start; }
+      .steps-mini .n {
+        flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+        background: var(--gold-soft); color: var(--gold);
+        border: 1.5px solid var(--gold-bright);
+        display: grid; place-items: center; font-weight: 800; font-size: 0.9rem;
+      }
+      .steps-mini p { margin: 3px 0 0; line-height: 1.5; color: var(--muted); font-size: 0.95rem; }
+      .steps-mini p b { color: var(--ink); }
+
+      /* ---------- Stage ---------- */
+      .stage-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em;
+        background: var(--accent-soft); color: var(--accent);
+        border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+      }
+      .chip.gold { background: var(--gold-soft); color: var(--gold); border-color: var(--gold-bright); }
+      .progress { display: flex; gap: 6px; align-items: center; }
+      .progress .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+      .progress .dot.on { background: var(--accent); }
+      .progress .dot.done { background: var(--gold-bright); }
+
+      .stage-body { text-align: center; }
+      .stage-body .big-ic { display: grid; place-items: center; margin: 6px auto 12px; color: var(--accent); }
+      .stage-body .big-ic svg { width: 74px; height: 74px; }
+      .stage-body h2 { font-family: "Playfair Display", Georgia, serif; font-size: 1.6rem; margin: 0 0 8px; }
+      .stage-body p { color: var(--muted); line-height: 1.6; margin: 0 auto 8px; max-width: 48ch; }
+      .stage-body p b, .stage-body p strong { color: var(--ink); }
+      .example {
+        background: var(--surface-2); border: 1px dashed var(--line);
+        border-radius: 14px; padding: 12px 14px; margin: 14px auto; max-width: 460px;
+        font-size: 0.95rem; line-height: 1.55; color: var(--muted);
+      }
+      .example b { color: var(--accent); }
+      .secret-note { font-size: 0.88rem; color: var(--muted); margin-top: 12px; }
+      .secret-note b { color: var(--gold); }
+
+      /* ---------- Table ---------- */
+      .table-title { text-align: center; margin-bottom: 12px; }
+      .grid {
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+      }
+      @media (min-width: 560px) { .grid { grid-template-columns: repeat(10, 1fr); } }
+      .cell {
+        background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px;
+        padding: 6px 2px 7px; text-align: center; line-height: 1.15;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 54px;
+      }
+      .cell .num { font-size: 0.66rem; font-weight: 700; color: var(--muted); letter-spacing: 0.03em; }
+      .cell .sym { font-size: 1.28rem; line-height: 1.2; color: var(--ink); }
+      .cell .swatch { width: 22px; height: 22px; border-radius: 50%; margin-top: 3px; border: 2px solid rgba(0,0,0,0.12); }
+      .cell .word { font-size: 0.72rem; font-weight: 700; margin-top: 3px; color: var(--ink); word-break: break-word; }
+      .cell .cardface { font-size: 1.05rem; font-weight: 800; margin-top: 2px; }
+      .cardface.red { color: #dc2626; }
+      @media (prefers-color-scheme: dark) { .cardface.red { color: #f87171; } }
+      .cardface.black { color: var(--ink); }
+
+      /* ---------- Concentration & reveal ---------- */
+      .orb-wrap { position: relative; width: 190px; height: 190px; margin: 10px auto 6px; }
+      .orb {
+        position: absolute; inset: 0; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, var(--accent-soft), var(--accent) 78%);
+        box-shadow: 0 0 0 6px var(--gold-soft), 0 0 44px rgba(109, 40, 217, 0.45), inset 0 -18px 34px rgba(0,0,0,0.25);
+        display: grid; place-items: center; overflow: hidden;
+      }
+      .orb .mist {
+        position: absolute; inset: -30%;
+        background: radial-gradient(circle at 30% 60%, rgba(255,255,255,0.5), transparent 45%),
+                    radial-gradient(circle at 70% 35%, rgba(255,255,255,0.35), transparent 40%);
+        animation: swirl 3.2s linear infinite;
+      }
+      @keyframes swirl { to { transform: rotate(360deg); } }
+      .orb-base {
+        position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%);
+        width: 120px; height: 22px; border-radius: 50%;
+        background: var(--gold-bright); opacity: 0.85; filter: blur(1px); z-index: -1;
+      }
+      .conc-text { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-size: 1.25rem; min-height: 1.6em; margin-top: 18px; }
+      .conc-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; max-width: 340px; margin: 14px auto 0; }
+      .conc-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--gold-bright)); transition: width .3s ease; }
+
+      .reveal-box { position: relative; padding: 10px 0 2px; }
+      .reveal-item {
+        font-size: clamp(5rem, 22vw, 8rem); line-height: 1.1; color: var(--accent);
+        animation: pop .55s cubic-bezier(.2, 1.6, .4, 1) both;
+        text-shadow: 0 10px 34px rgba(109, 40, 217, 0.35);
+      }
+      .reveal-item.word { font-family: "Playfair Display", Georgia, serif; font-size: clamp(2.6rem, 11vw, 4.2rem); font-weight: 800; }
+      .reveal-orb {
+        width: 150px; height: 150px; border-radius: 50%; margin: 0 auto;
+        border: 5px solid rgba(0,0,0,0.10);
+        box-shadow: 0 16px 38px rgba(0,0,0,0.25), inset 0 -16px 28px rgba(0,0,0,0.22), inset 0 12px 22px rgba(255,255,255,0.35);
+        animation: pop .55s cubic-bezier(.2, 1.6, .4, 1) both;
+      }
+      .reveal-card {
+        width: 132px; height: 184px; margin: 0 auto; border-radius: 14px;
+        background: var(--surface); border: 2px solid var(--line);
+        box-shadow: var(--shadow); display: grid; place-items: center;
+        font-size: 3rem; font-weight: 800;
+        animation: flip .6s ease both;
+      }
+      @keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+      @keyframes flip { from { transform: rotateY(90deg); opacity: 0; } to { transform: rotateY(0); opacity: 1; } }
+      .spark {
+        position: absolute; width: 9px; height: 9px; border-radius: 2px; pointer-events: none;
+        animation: burst 0.9s ease-out both;
+      }
+      @keyframes burst {
+        from { transform: translate(0,0) rotate(0deg) scale(1); opacity: 1; }
+        to { transform: translate(var(--dx), var(--dy)) rotate(220deg) scale(0.4); opacity: 0; }
+      }
+      .miss-box {
+        background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px;
+        padding: 14px 16px; text-align: left; margin-top: 14px;
+      }
+      .miss-box p { margin: 0 0 8px; }
+      .miss-box ul { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.6; font-size: 0.95rem; }
+
+      /* ---------- Voice guide ---------- */
+      .voice-bar {
+        position: sticky; top: 10px; z-index: 60;
+        display: flex; justify-content: flex-end; margin-bottom: 6px;
+      }
+      .voice-toggle {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--surface); color: var(--accent-strong);
+        border: 2px solid var(--accent); border-radius: 999px;
+        font-weight: 800; font-size: 0.92rem; letter-spacing: 0.02em;
+        padding: 10px 18px; min-height: 46px;
+        box-shadow: var(--shadow);
+        transition: background .15s ease, color .15s ease, border-color .15s ease;
+      }
+      .voice-toggle[aria-pressed="false"] {
+        color: var(--muted); border-color: var(--line); box-shadow: none;
+      }
+      .name-box { margin: 18px 0 4px; text-align: left; }
+      .name-box label { display: block; font-weight: 700; font-size: 0.98rem; margin-bottom: 8px; }
+      .name-box label span { color: var(--muted); font-weight: 400; font-size: 0.88rem; }
+      .name-box input {
+        width: 100%; font-family: inherit; font-size: 1rem; color: var(--ink);
+        background: var(--surface-2); border: 2px solid var(--line); border-radius: 14px;
+        padding: 13px 14px; min-height: 50px;
+      }
+      .name-box input:focus { outline: none; border-color: var(--accent); }
+      .name-box .name-hint { color: var(--muted); font-size: 0.86rem; line-height: 1.45; margin: 8px 0 0; }
+
+      /* ---------- Legibilidade (letras maiores) ---------- */
+      body { font-size: 18px; }
+      .hero p.lead { font-size: 1.16rem; }
+      .card h2 { font-size: 1.5rem; }
+      .card .sub { font-size: 1.06rem; }
+      .mode b { font-size: 1.1rem; }
+      .mode span { font-size: 0.95rem; }
+      .btn { font-size: 1.08rem; }
+      .steps-mini p { font-size: 1.04rem; }
+      .stage-body h2 { font-size: 1.72rem; }
+      .stage-body p { font-size: 1.07rem; }
+      .example { font-size: 1.04rem; }
+      .secret-note { font-size: 0.99rem; }
+      .cell .num { font-size: 0.78rem; }
+      .cell .sym { font-size: 1.45rem; }
+      .cell .word { font-size: 0.85rem; }
+      .cell .cardface { font-size: 1.18rem; }
+      .chip { font-size: 0.88rem; }
+      footer { font-size: 0.94rem; }
+      .name-box label { font-size: 1.06rem; }
+      .name-box .name-hint { font-size: 0.95rem; }
+      .miss-box ul { font-size: 1.03rem; }
+      .conc-text { font-size: 1.4rem; }
+
+      /* ---------- Modos de áudio (voz / voz+microfone / sem voz) ---------- */
+      .voice-bar { justify-content: center; flex-wrap: wrap; gap: 6px; }
+      .audio-opt {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: var(--surface); color: var(--muted);
+        border: 2px solid var(--line); border-radius: 999px;
+        font-weight: 800; font-size: 0.92rem;
+        padding: 9px 14px; min-height: 46px;
+        transition: background .15s ease, color .15s ease, border-color .15s ease;
+      }
+      .audio-opt[aria-pressed="true"] {
+        background: var(--accent); border-color: var(--accent); color: #fff;
+        box-shadow: var(--shadow);
+      }
+      @media (prefers-color-scheme: dark) { .audio-opt[aria-pressed="true"] { color: #1d1438; } }
+
+      /* ---------- Anfitriã ---------- */
+      .host-card {
+        display: flex; gap: 14px; align-items: flex-start;
+        background: var(--gold-soft); border: 1.5px solid var(--gold-bright);
+        border-radius: 16px; padding: 16px; margin-bottom: 18px; text-align: left;
+      }
+      .host-avatar {
+        flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, var(--accent-soft), var(--accent) 80%);
+        color: #fff; display: grid; place-items: center;
+        font-family: "Playfair Display", Georgia, serif; font-weight: 800; font-size: 1.7rem;
+        box-shadow: inset 0 -8px 16px rgba(0,0,0,0.25);
+      }
+      @media (prefers-color-scheme: dark) { .host-avatar { color: #1d1438; } }
+      .host-card p { margin: 0 0 4px; line-height: 1.5; font-size: 1.02rem; color: var(--muted); }
+      .host-card p.hi { font-size: 1.18rem; color: var(--ink); }
+      .host-card p b { color: var(--accent); }
+
+      /* ---------- Jogadores e microfone ---------- */
+      .players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 4px; }
+      .mic-btn {
+        display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
+        background: var(--accent-soft); color: var(--accent-strong);
+        border: 2px solid var(--accent); border-radius: 999px;
+        font-weight: 800; font-size: 0.95rem; padding: 10px 16px; min-height: 46px;
+      }
+      .mic-btn.listening { background: var(--danger); border-color: var(--danger); color: #fff; }
+      .mic-status { color: var(--accent); font-weight: 700; font-size: 1rem; min-height: 1.4em; margin-top: 10px; }
+      .score-line {
+        background: var(--gold-soft); border: 1.5px solid var(--gold-bright);
+        border-radius: 14px; padding: 12px 14px; margin-top: 14px;
+        font-size: 1.05rem; line-height: 1.5;
+      }
+      .audio-note { color: var(--muted); font-size: 0.95rem; line-height: 1.5; margin: 10px 0 0; }
+
+      /* ---------- Destaques maiores (baixa visão) ---------- */
+      .btn { font-size: 1.18rem; padding: 18px 30px; min-height: 62px; }
+      .audio-opt { font-size: 1.08rem; padding: 14px 20px; min-height: 60px; }
+      .card h2 { font-size: 1.65rem; }
+      .stage-body h2 { font-size: 1.95rem; }
+      .mode { min-height: 76px; }
+      .chip { font-size: 0.95rem; padding: 8px 14px; }
+      .conc-text { font-size: 1.55rem; }
+
+      /* ---------- Microfone GIGANTE piscante ---------- */
+      .mic-big {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        width: 100%; margin-top: 14px; padding: 22px 16px; min-height: 124px;
+        background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+        color: #fff; border: 4px solid var(--gold-bright); border-radius: 22px;
+        box-shadow: 0 0 0 0 rgba(212, 160, 23, 0.55), var(--shadow);
+        animation: micPulse 1.1s ease-in-out infinite;
+      }
+      .mic-big .mic-sym { font-size: 3.2rem; line-height: 1.1; }
+      .mic-big .mic-main { font-size: 1.4rem; font-weight: 800; letter-spacing: 0.02em; text-align: center; line-height: 1.25; }
+      .mic-big .mic-sub { font-size: 1.02rem; font-weight: 600; opacity: 0.94; text-align: center; line-height: 1.35; }
+      @keyframes micPulse {
+        0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(212, 160, 23, 0.55), var(--shadow); }
+        50% { transform: scale(1.045); box-shadow: 0 0 0 16px rgba(212, 160, 23, 0), 0 0 36px rgba(109, 40, 217, 0.55), var(--shadow); }
+      }
+      .mic-big.listening {
+        background: linear-gradient(135deg, #dc2626, #991b1b);
+        border-color: #ffffff; color: #fff; animation-duration: 0.7s;
+      }
+      @media (prefers-color-scheme: dark) { .mic-big { color: #1d1438; } .mic-big.listening { color: #fff; } }
+      @media (prefers-reduced-motion: reduce) { .mic-big { animation: none; } }
+
+      /* ---------- Microfone aberto por tempo ---------- */
+      .topbar-sticky { position: sticky; top: 10px; z-index: 60; }
+      .voice-bar { position: static; }
+      .mic-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        margin-top: 8px; padding: 12px 14px; border-radius: 16px;
+        font-weight: 800; font-size: 1.1rem; line-height: 1.3;
+      }
+      .mic-bar.open {
+        background: linear-gradient(135deg, #dc2626, #991b1b); color: #fff;
+        border: 3px solid var(--gold-bright); box-shadow: var(--shadow);
+        animation: micPulse 1.2s ease-in-out infinite;
+      }
+      .mic-bar.closed { background: var(--surface); color: var(--ink); border: 2px solid var(--line); }
+      .mic-bar.idle { background: var(--accent-soft); color: var(--accent-strong); border: 2px solid var(--accent); }
+      .mic-bar button {
+        flex: 0 0 auto; border-radius: 999px; font-weight: 800; font-size: 1rem;
+        padding: 10px 18px; min-height: 50px;
+        background: var(--gold-bright); color: #2a1e05; border: 2px solid var(--gold-bright);
+      }
+      .mic-bar.open button { background: #fff; color: #991b1b; border-color: #fff; }
+      #mic-time { font-variant-numeric: tabular-nums; }
+      /* Indicador pulsante de escuta real + linha de transcrição ao vivo no selo. */
+      .mic-dot {
+        flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%;
+        background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.35);
+        animation: dotPulse 1s ease-in-out infinite;
+      }
+      .mic-dot.off { background: #fbbf24; box-shadow: none; animation: none; }
+      @keyframes dotPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+      .mic-heard {
+        flex: 1 1 100%; background: rgba(0, 0, 0, 0.22); border-radius: 10px;
+        padding: 9px 12px; font-size: 1.08rem; font-weight: 700; line-height: 1.35;
+        min-height: 1.35em; overflow-wrap: break-word;
+      }
+      .mic-tips { margin: 0 0 12px; padding-left: 20px; color: var(--muted); line-height: 1.55; font-size: 1rem; }
+      @media (prefers-reduced-motion: reduce) { .mic-bar.open { animation: none; } .mic-dot { animation: none; } }
+      .openmic-box {
+        margin-top: 18px; text-align: left;
+        background: var(--accent-soft); border: 2px dashed var(--accent);
+        border-radius: 16px; padding: 16px;
+      }
+      .openmic-box h3 { margin: 0 0 6px; font-size: 1.22rem; }
+      .openmic-box p { color: var(--muted); line-height: 1.5; margin: 0 0 12px; font-size: 1rem; }
+      .dur-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+      .dur-opt {
+        flex: 1 1 96px; padding: 12px 10px; min-height: 54px; border-radius: 12px;
+        border: 2px solid var(--line); background: var(--surface); color: var(--ink);
+        font-weight: 800; font-size: 1.05rem;
+      }
+      .dur-opt[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .dur-opt[aria-checked="true"] { color: #1d1438; } }
+      .btn[disabled] { opacity: 0.55; cursor: default; }
+
+      .hidden { display: none !important; }
+      footer { text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.6; margin-top: 26px; padding: 0 10px; }
+      footer .fine { border-top: 1px solid var(--line); padding-top: 14px; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .orb .mist { animation: none; }
+        .reveal-item, .reveal-orb, .reveal-card { animation: none; }
+        .spark { display: none; }
+        .btn, .mode { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="topbar-sticky">
+        <div class="voice-bar" role="group" aria-label="Voz e microfone">
+          <button type="button" class="audio-opt" data-audio="host" aria-pressed="true">🔊 Com voz</button>
+          <button type="button" class="audio-opt" data-audio="both" aria-pressed="false">🎤 Voz + microfone</button>
+          <button type="button" class="audio-opt" data-audio="off" aria-pressed="false">🔇 Sem voz</button>
+        </div>
+        <div class="mic-bar hidden" id="mic-bar" role="status"></div>
+      </div>
+
+      <header class="hero">
+        <div class="ball" aria-hidden="true">
+          <svg viewBox="0 0 96 96" width="92" height="92" fill="none" aria-hidden="true">
+            <circle cx="48" cy="40" r="30" fill="var(--accent)" opacity="0.16"/>
+            <circle cx="48" cy="40" r="30" stroke="var(--accent)" stroke-width="3"/>
+            <path d="M30 32c4-7 11-11 18-11" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+            <path d="M48 22l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="var(--gold-bright)"/>
+            <path d="M22 82h52l-6-12H28z" fill="var(--gold-bright)"/>
+            <path d="M60 62l1.4 3 3 .4-2.2 2.1.6 3-2.8-1.5-2.8 1.5.6-3-2.2-2.1 3-.4z" fill="var(--accent)"/>
+          </svg>
+        </div>
+        <h1>Eu vou ler<br />a <em>sua mente</em></h1>
+        <p class="lead">Pense em um número. Não digite nada, não toque em nada — <strong>só pense</strong>. Faça uma continha simples, memorize um símbolo… e eu revelo exatamente o que está na sua cabeça.</p>
+      </header>
+
+      <!-- ============ INTRO ============ -->
+      <section id="screen-intro">
+        <div class="card">
+          <div class="host-card">
+            <div class="host-avatar" aria-hidden="true">M</div>
+            <div>
+              <p class="hi">Oi! Eu sou a <b>Maga</b></p>
+              <p>Sua anfitriã do Mente Mágica. Vou te acompanhar nessa brincadeira, explicar cada passo e tentar ler a sua mente. Com o microfone ligado, você também pode <b>falar comigo</b>: dizer seu nome e responder às minhas perguntas só com a voz.</p>
+            </div>
+          </div>
+          <h2>Quem vai brincar?</h2>
+          <p class="sub">Uma pessoa sozinha ou duas se revezando com o mesmo celular — a Maga chama cada um pelo nome na sua vez e cuida do placar.</p>
+          <div class="players" role="radiogroup" aria-label="Quantas pessoas vão brincar">
+            <button type="button" class="mode" data-players="1" role="radio" aria-checked="true">
+              <span><b>1 pessoa</b><span>Só você contra a minha leitura de mente.</span></span>
+            </button>
+            <button type="button" class="mode" data-players="2" role="radio" aria-checked="false">
+              <span><b>2 pessoas</b><span>Revezando o celular, uma rodada para cada um.</span></span>
+            </button>
+          </div>
+          <h2 style="margin-top:22px;">Escolha o seu truque</h2>
+          <p class="sub">Cada truque tem a sua própria tabela encantada. E a cada rodada, tudo embaralha de novo: símbolo novo, tabela nova, cenário novo.</p>
+          <div class="modes" role="radiogroup" aria-label="Escolha o truque">
+            <button type="button" class="mode" data-mode="simbolo" role="radio" aria-checked="true">
+              <span class="ic" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.1 5.3L20 9l-4.3 3.9 1.2 5.8L12 15.7l-4.9 3 1.2-5.8L4 9l5.9-.7z" stroke-linejoin="round"/></svg>
+              </span>
+              <span><b>O Símbolo</b><span>O clássico que nunca erra: pense, calcule e memorize o símbolo.</span></span>
+            </button>
+            <button type="button" class="mode" data-mode="cor" role="radio" aria-checked="false">
+              <span class="ic" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
+              </span>
+              <span><b>A Cor</b><span>Sua conta termina numa cor. Eu vejo a cor brilhando na sua mente.</span></span>
+            </button>
+            <button type="button" class="mode" data-mode="carta" role="radio" aria-checked="false">
+              <span class="ic" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="13" height="18" rx="2"/><path d="M8.5 8.2c.9-1.4 2.6-1.4 3.5 0 .8 1.2-.2 2.6-1.7 3.9-1.5-1.3-2.5-2.7-1.8-3.9z" fill="currentColor" stroke="none"/></svg>
+              </span>
+              <span><b>A Carta</b><span>Um baralho inteiro escondido na tabela. A sua carta, eu encontro.</span></span>
+            </button>
+            <button type="button" class="mode" data-mode="fruta" role="radio" aria-checked="false">
+              <span class="ic" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8.5c-1.2-2-4.5-2.4-6.3-.6C3.9 9.6 4.1 13 5.6 16c1.2 2.4 3 4.5 4.4 4.5 0.7 0 1.1-.4 2-.4s1.3.4 2 .4c1.4 0 3.2-2.1 4.4-4.5 1.5-3 1.7-6.4-.1-8.1C16.5 6.1 13.2 6.5 12 8.5z" stroke-linejoin="round"/><path d="M12 8.5c0-2.4 1.4-4 3.8-4.4" stroke-linecap="round"/></svg>
+              </span>
+              <span><b>A Fruta</b><span>Uma feira inteira de frutas — e eu adivinho a que ficou na sua cabeça.</span></span>
+            </button>
+          </div>
+          <div class="name-box">
+            <label for="player-name" id="label-name-1">Como a Maga pode te chamar? <span>(opcional)</span></label>
+            <input id="player-name" type="text" maxlength="30" autocomplete="given-name" placeholder="Escreva seu nome — ou pule esta parte" />
+            <button type="button" class="mic-big hidden" id="mic-name-1"><span class="mic-sym" aria-hidden="true">🎤</span><span class="mic-main">TOQUE AQUI PARA FALAR</span><span class="mic-sub">e diga o seu nome em voz alta</span></button>
+            <p class="mic-status" id="mic-status-name" aria-live="polite"></p>
+          </div>
+          <div class="name-box hidden" id="name-box-2">
+            <label for="player-name-2">E a segunda pessoa, como se chama? <span>(opcional)</span></label>
+            <input id="player-name-2" type="text" maxlength="30" autocomplete="given-name" placeholder="Nome de quem vai brincar junto" />
+            <button type="button" class="mic-big hidden" id="mic-name-2"><span class="mic-sym" aria-hidden="true">🎤</span><span class="mic-main">TOQUE AQUI PARA FALAR</span><span class="mic-sub">e diga o nome de quem vai brincar junto</span></button>
+          </div>
+          <p class="audio-note">No topo da página você escolhe como quer brincar: <b>🔊 Com voz</b> (só a Maga fala), <b>🎤 Voz + microfone</b> (a Maga fala e você responde falando) ou <b>🔇 Sem voz</b> (silêncio total, só texto). Quando for a sua vez de falar, aparece um <b>botão enorme e piscante com um microfone 🎤 bem grande</b> no meio da tela, escrito <b>TOQUE AQUI PARA FALAR</b> — é só tocar nele. E no modo 🎤 você ainda pode usar o <b>Microfone aberto por tempo</b>, logo aqui embaixo: escolha 1, 2 ou 3 minutos e responda sem tocar em nada — o microfone fecha sozinho quando o tempo acaba. Fora dessas horas, ele nunca escuta sem o seu toque.</p>
+          <div class="openmic-box hidden" id="openmic-box">
+            <h3>🎤 Microfone aberto por tempo</h3>
+            <p>Cansou de tocar no microfone toda hora? Deixe ele aberto por um tempinho: a Maga continua ouvindo os seus comandos — dizer o seu nome, responder “era esse” ou “não era”, pedir “de novo” — sem você tocar em nada. Quando o tempo acaba, ele fecha sozinho e a Maga avisa. E você pode fechar antes, quando quiser, no selo vermelho no topo da página.</p>
+            <ul class="mic-tips">
+              <li>Confira no topo: o modo <b>🎤 Voz + microfone</b> precisa estar ligado.</li>
+              <li>Use o navegador <b>Chrome</b> — é onde a voz funciona melhor.</li>
+              <li>Quando o celular perguntar, toque em <b>Permitir</b> o microfone.</li>
+              <li>Comandos que a Maga entende: o seu <b>nome</b> (“meu nome é Maria”), <b>“pronto”</b>, <b>“era esse”</b>, <b>“não era”</b> e <b>“de novo”</b>. Tudo que você falar aparece escrito no selo vermelho, para você conferir que ela ouviu.</li>
+            </ul>
+            <div class="dur-row" role="radiogroup" aria-label="Por quanto tempo o microfone fica aberto">
+              <button type="button" class="dur-opt" data-dur="1" role="radio" aria-checked="false">1 minuto</button>
+              <button type="button" class="dur-opt" data-dur="2" role="radio" aria-checked="true">2 minutos</button>
+              <button type="button" class="dur-opt" data-dur="3" role="radio" aria-checked="false">3 minutos</button>
+            </div>
+            <button type="button" class="btn btn-gold" id="btn-openmic">🎤 Deixar o microfone aberto por 2 minutos</button>
+            <p class="mic-status" id="openmic-status" aria-live="polite"></p>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="btn-start">Começar o truque</button>
+            <button type="button" class="btn btn-ghost" id="btn-start-skip">Pular — começar sem nome</button>
+          </div>
+          <p class="secret-note">Deslize o dedo da direita para a esquerda para avançar em cada etapa — ou toque nos botões. <b>Um mago nunca conta o segredo.</b></p>
+        </div>
+
+        <div class="card">
+          <h2>Como a brincadeira funciona</h2>
+          <ol class="steps-mini">
+            <li><span class="n">1</span><p><b>Pense</b> em um número de dois algarismos, só na sua cabeça. Nada de digitar.</p></li>
+            <li><span class="n">2</span><p><b>Calcule</b> uma continha rápida que eu vou te ensinar na hora — leva dez segundos.</p></li>
+            <li><span class="n">3</span><p><b>Memorize</b> o que aparece ao lado do seu resultado na tabela encantada.</p></li>
+            <li><span class="n">4</span><p><b>Revelação:</b> eu me concentro… e mostro exatamente o que você memorizou.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ============ STAGE ============ -->
+      <section id="screen-stage" class="card hidden" aria-live="polite">
+        <div class="stage-head">
+          <div class="chips">
+            <span class="chip" id="chip-round">Rodada 1</span>
+            <span class="chip gold" id="chip-streak">Acertos seguidos: 0</span>
+          </div>
+          <div class="progress" id="progress" aria-hidden="true">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          </div>
+        </div>
+        <div class="stage-body" id="stage-body"></div>
+        <div class="btn-row" id="stage-actions"></div>
+      </section>
+
+      <footer>
+        <p class="fine">Passatempo gratuito: sem aposta, sem dinheiro — só diversão e ilusionismo.<br />Brinque quantas vezes quiser e desafie quem estiver ao seu lado a tentar me enganar.</p>
+      </footer>
+    </div>
+
+    <script>
+      "use strict";
+      var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* Contadores anônimos (sem dados do visitante): visitas e truques concluídos, com a origem do link. */
+      function anmPing(url){ try{ fetch(url, {mode:'no-cors', keepalive:true}); }catch(e){} }
+      var ANM_ORIGEM = (function(){ try { var o = new URLSearchParams(window.location.search).get('origem') || 'direto'; o = ('' + o).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20); return o || 'direto'; } catch (e) { return 'direto'; } })();
+      anmPing('https://abacus.jasoncameron.dev/hit/anm-desafios-la/mente-visitas');
+      anmPing('https://abacus.jasoncameron.dev/hit/anm-desafios-la/mente-visitas-' + ANM_ORIGEM);
+
+      /* ================= Data pools ================= */
+      var GLYPHS = ["★","✦","♦","♠","♥","♣","●","▲","■","◆","☾","☀","♪","♞","♜","✿","❖","✚","♔","♕","⚑","☂","✧","♩","⚘","⬣","✜","♝"];
+      var COLORS = [
+        { name: "Roxo", hex: "#7c3aed" }, { name: "Dourado", hex: "#d4a017" },
+        { name: "Turquesa", hex: "#0d9488" }, { name: "Coral", hex: "#f43f5e" },
+        { name: "Verde-esmeralda", hex: "#059669" }, { name: "Rosa", hex: "#ec4899" },
+        { name: "Azul-real", hex: "#2563eb" }, { name: "Laranja", hex: "#ea580c" },
+        { name: "Violeta", hex: "#9333ea" }, { name: "Vermelho", hex: "#dc2626" },
+        { name: "Azul-céu", hex: "#0284c7" }, { name: "Lima", hex: "#65a30d" },
+        { name: "Magenta", hex: "#c026d3" }, { name: "Âmbar", hex: "#d97706" },
+        { name: "Índigo", hex: "#4f46e5" }, { name: "Ciano", hex: "#0891b2" }
+      ];
+      var RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+      var SUITS = [ { s: "♠", red: false }, { s: "♥", red: true }, { s: "♦", red: true }, { s: "♣", red: false } ];
+      var FRUITS = ["Maçã","Uva","Manga","Pera","Kiwi","Laranja","Morango","Abacaxi","Banana","Melancia","Limão","Pêssego","Ameixa","Cereja","Figo","Romã","Tangerina","Maracujá","Goiaba","Pitanga","Caqui","Jabuticaba","Carambola","Acerola"];
+
+      var MODE_INFO = {
+        simbolo: { label: "O Símbolo", itemName: "o símbolo" },
+        cor:     { label: "A Cor",     itemName: "a cor" },
+        carta:   { label: "A Carta",   itemName: "a carta" },
+        fruta:   { label: "A Fruta",   itemName: "a fruta" }
+      };
+
+      /* ================= State ================= */
+      var state = {
+        mode: "simbolo",
+        method: "soma", /* "soma" | "inverte" */
+        round: 0,
+        streak: 0,
+        best: 0,
+        secret: null,
+        cells: [],
+        timers: [],
+        voice: true,
+        audioMode: "host", /* "host" | "both" | "off" */
+        name: "",
+        names: ["", ""],
+        players: 1,
+        turn: 0,
+        scores: [0, 0],
+        introduced: false,
+        listening: false,
+        micContext: "name",
+        answered: false
+      };
+      function curName() {
+        if (state.players === 2) return state.names[state.turn] || "";
+        return state.names[0] || state.name || "";
+      }
+      function nextName() {
+        var n = state.names[1 - state.turn];
+        return n ? n : "a outra pessoa";
+      }
+
+      /* ================= Helpers ================= */
+      function $(id) { return document.getElementById(id); }
+      function rand(n) { return Math.floor(Math.random() * n); }
+      function pick(arr) { return arr[rand(arr.length)]; }
+      function shuffle(arr) {
+        for (var i = arr.length - 1; i > 0; i--) {
+          var j = rand(i + 1), t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+        }
+        return arr;
+      }
+      function clearTimers() { state.timers.forEach(clearTimeout); state.timers = []; }
+      function later(fn, ms) { state.timers.push(setTimeout(fn, ms)); }
+
+      /* ================= Voice guide (voz do próprio aparelho) ================= */
+      var synth = ("speechSynthesis" in window) ? window.speechSynthesis : null;
+      var ptVoice = null;
+      function loadPtVoice() {
+        if (!synth) return;
+        var voices = synth.getVoices() || [];
+        for (var i = 0; i < voices.length; i++) {
+          if (/^pt[-_]/i.test(voices[i].lang || "")) { ptVoice = voices[i]; break; }
+        }
+      }
+      if (synth) {
+        loadPtVoice();
+        if (typeof synth.onvoiceschanged !== "undefined") synth.onvoiceschanged = loadPtVoice;
+      }
+      var speakSeq = 0;
+      function speak(text) {
+        if (!state.voice || !synth || !text) return;
+        try {
+          synth.cancel();
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = "pt-BR";
+          if (ptVoice) u.voice = ptVoice;
+          u.rate = 1.02;
+          u.pitch = 1;
+          var mySeq = ++speakSeq;
+          if (typeof micSession !== "undefined" && micSession && micSession.active) {
+            /* Enquanto a Maga fala, a escuta da sessão pausa — senão o microfone ouviria a própria Maga. */
+            sessionSuspend();
+            var done = false;
+            var resume = function () {
+              if (done || mySeq !== speakSeq) return;
+              done = true;
+              sessionResume();
+            };
+            u.onend = resume;
+            u.onerror = resume;
+            setTimeout(resume, text.length * 95 + 1800);
+          }
+          synth.speak(u);
+        } catch (e) { /* sem voz disponível: a brincadeira segue em silêncio */ }
+      }
+      function stopSpeak() { speakSeq++; if (synth) { try { synth.cancel(); } catch (e) {} } }
+
+      /* ================= Microfone do jogador (só ao tocar no botão) ================= */
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+      function micEnabled() { return state.audioMode === "both" && !!SR; }
+      function refreshMicUI() {
+        var on = micEnabled();
+        ["mic-name-1", "mic-name-2"].forEach(function (id) {
+          var b = $(id); if (b) b.classList.toggle("hidden", !on);
+        });
+        var box = $("openmic-box");
+        if (box) box.classList.toggle("hidden", !on);
+        var bar = $("mic-bar");
+        if (bar) {
+          if (!on) { if (!micSession.active) hideMicBar(); }
+          else if (!micSession.active && bar.classList.contains("hidden")) showMicIdleBar();
+        }
+      }
+      /* Escuta UMA fala e devolve o texto. Nunca escuta contínua. */
+      function listen(onText, statusEl, btn) {
+        if (!SR || state.listening) return;
+        stopSpeak();
+        sessionSuspend();
+        var rec;
+        try { rec = new SR(); } catch (e) { return; }
+        rec.lang = "pt-BR";
+        rec.interimResults = true;
+        rec.maxAlternatives = 3;
+        state.listening = true;
+        if (btn) {
+          btn.classList.add("listening");
+          if (btn.classList.contains("mic-big")) {
+            btn.setAttribute("data-orig", btn.innerHTML);
+            btn.innerHTML = '<span class="mic-sym" aria-hidden="true">🔴</span><span class="mic-main">ESTOU OUVINDO… PODE FALAR</span><span class="mic-sub">fale agora, estou escutando você</span>';
+          }
+        }
+        if (statusEl) statusEl.textContent = "Estou ouvindo… fale agora.";
+        rec.onresult = function (ev) {
+          var finalText = "", interimText = "";
+          try {
+            for (var r = 0; r < ev.results.length; r++) {
+              var res = ev.results[r];
+              var txt = (res[0] && res[0].transcript) || "";
+              if (res.isFinal) finalText += " " + txt; else interimText += " " + txt;
+            }
+          } catch (e) {}
+          var heard = (finalText || interimText).trim().toLowerCase();
+          if (heard && statusEl) statusEl.textContent = "Ouvi: “" + heard + "”";
+          if (finalText.trim()) onText(finalText.trim().toLowerCase());
+        };
+        rec.onerror = function (ev) {
+          var err = (ev && ev.error) || "";
+          var msg;
+          if (err === "not-allowed" || err === "service-not-allowed") {
+            msg = "O microfone está bloqueado. Toque em Permitir quando o navegador perguntar — ou libere o microfone nas configurações do navegador.";
+          } else if (err === "network") {
+            msg = "O reconhecimento de voz precisa de internet. Confira a conexão e toque no microfone para tentar de novo.";
+          } else if (err === "audio-capture") {
+            msg = "Não encontrei um microfone funcionando neste aparelho. Confira e toque no microfone para tentar de novo.";
+          } else if (err === "aborted") {
+            return;
+          } else {
+            msg = "Não consegui te ouvir — confira a permissão do microfone, fale mais perto do celular e toque no microfone para tentar de novo.";
+          }
+          if (statusEl) statusEl.textContent = msg;
+          speak("Não consegui te ouvir. Confira a permissão do microfone e fale mais perto do celular.");
+        };
+        rec.onend = function () {
+          state.listening = false;
+          if (btn) {
+            btn.classList.remove("listening");
+            var orig = btn.getAttribute("data-orig");
+            if (orig) { btn.innerHTML = orig; btn.removeAttribute("data-orig"); }
+          }
+          sessionResume();
+        };
+        try { rec.start(); } catch (e) { state.listening = false; if (btn) btn.classList.remove("listening"); sessionResume(); }
+      }
+      /* ================= Microfone aberto por tempo (sessão) =================
+         No modo 🎤, a pessoa pode deixar o microfone aberto por 1, 2 ou 3 minutos.
+         O reconhecimento de voz para sozinho após silêncio/erro, então a sessão o
+         reinicia automaticamente enquanto a janela estiver aberta — sem tocar em nada. */
+      var micSession = {
+        active: false, suspended: false, rec: null,
+        endsAt: 0, durationMin: 2, tick: null, lockUntil: 0, errCount: 0
+      };
+      function fmtClock(ms) {
+        var s = Math.max(0, Math.ceil(ms / 1000));
+        return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+      }
+      /* Linha de transcrição ao vivo dentro do selo vermelho: a pessoa VÊ o que a Maga ouviu. */
+      function setHeard(text) {
+        var el = $("mic-heard");
+        if (el) el.textContent = text;
+      }
+      function setMicDot(on) {
+        var d = $("mic-dot");
+        if (d) d.className = "mic-dot" + (on ? "" : " off");
+      }
+      /* Resposta da Maga a uma fala: aparece em texto (quando há um campo de
+         status na etapa) e é falada em voz alta. Nunca silêncio. */
+      function magaReply(spoken, statusId, statusText) {
+        if (statusId) {
+          var el = $(statusId);
+          if (el) el.textContent = statusText || spoken;
+        }
+        speak(spoken);
+      }
+      function renderMicBar() {
+        var bar = $("mic-bar");
+        if (!bar) return;
+        bar.className = "mic-bar open";
+        bar.innerHTML = '<span class="mic-dot" id="mic-dot" aria-hidden="true"></span>' +
+          '<span>🎤 MICROFONE ABERTO — <span id="mic-time">' + fmtClock(micSession.endsAt - Date.now()) + "</span></span>" +
+          '<button type="button" id="mic-close">Fechar agora</button>' +
+          '<div class="mic-heard" id="mic-heard" aria-live="polite">🎤 Estou ouvindo — pode falar!</div>';
+        bind("mic-close", function () { endMicSession("manual"); });
+      }
+      function showMicIdleBar() {
+        var bar = $("mic-bar");
+        if (!bar) return;
+        bar.className = "mic-bar idle";
+        bar.innerHTML = "<span>🎤 Quer responder sem tocar no microfone? Deixe ele aberto por tempo.</span>" +
+          '<button type="button" id="mic-open">Abrir por ' + micSession.durationMin + (micSession.durationMin === 1 ? " minuto" : " minutos") + "</button>";
+        bind("mic-open", startMicSession);
+      }
+      function showMicClosedBar(msg, btnLabel) {
+        var bar = $("mic-bar");
+        if (!bar) return;
+        bar.className = "mic-bar closed";
+        bar.innerHTML = "<span>" + msg + "</span>" +
+          '<button type="button" id="mic-reopen">' + btnLabel + "</button>";
+        bind("mic-reopen", startMicSession);
+      }
+      function hideMicBar() {
+        var bar = $("mic-bar");
+        if (bar) { bar.className = "mic-bar hidden"; bar.innerHTML = ""; }
+      }
+      function updateOpenMicPanel() {
+        var btn = $("btn-openmic");
+        if (!btn) return;
+        if (micSession.active) {
+          btn.textContent = "🎤 Microfone aberto agora — feche no selo vermelho, no topo";
+          btn.disabled = true;
+        } else {
+          btn.textContent = "🎤 Deixar o microfone aberto por " + micSession.durationMin + (micSession.durationMin === 1 ? " minuto" : " minutos");
+          btn.disabled = false;
+        }
+      }
+      function startMicSession() {
+        if (!SR || state.audioMode !== "both" || micSession.active) return;
+        micSession.active = true;
+        micSession.suspended = false;
+        micSession.errCount = 0;
+        micSession.endsAt = Date.now() + micSession.durationMin * 60000;
+        micSession.lockUntil = 0;
+        renderMicBar();
+        updateOpenMicPanel();
+        if (micSession.tick) clearInterval(micSession.tick);
+        micSession.tick = setInterval(function () {
+          var left = micSession.endsAt - Date.now();
+          var t = $("mic-time");
+          if (t) t.textContent = fmtClock(left);
+          if (left <= 0) endMicSession("expired");
+        }, 400);
+        sessionRecStart();
+        var st = $("openmic-status");
+        if (st) st.textContent = "Microfone aberto por " + micSession.durationMin + (micSession.durationMin === 1 ? " minuto" : " minutos") + ". Pode falar os comandos — ele fecha sozinho quando o tempo acabar.";
+        speak("Microfone aberto por " + micSession.durationMin + (micSession.durationMin === 1 ? " minuto" : " minutos") + ". Pode falar comigo, sem tocar em nada. Quando o tempo acabar, ele fecha sozinho e eu aviso.");
+      }
+      function endMicSession(reason) {
+        var was = micSession.active;
+        micSession.active = false;
+        micSession.suspended = false;
+        micSession.errCount = 0;
+        if (micSession.tick) { clearInterval(micSession.tick); micSession.tick = null; }
+        if (micSession.rec) { try { micSession.rec.abort(); } catch (e) {} micSession.rec = null; }
+        updateOpenMicPanel();
+        var st = $("openmic-status");
+        if (st) st.textContent = "";
+        if (reason === "off") { hideMicBar(); return; }
+        if (!was) return;
+        if (reason === "denied") {
+          showMicClosedBar("🔇 Não consegui abrir o microfone. Confira a permissão do microfone no navegador e tente de novo.", "🎤 Tentar de novo");
+          speak("Não consegui abrir o microfone. Confira a permissão do microfone no navegador e tente de novo.");
+        } else if (reason === "errors") {
+          showMicClosedBar("🔇 Não consegui te ouvir direito, então fechei o microfone. Confira a permissão, fale mais perto do celular e toque para abrir de novo.", "🎤 Abrir de novo");
+          speak("Não consegui te ouvir direito, então fechei o microfone. Confira a permissão do microfone, fale mais perto do celular e toque para abrir de novo.");
+        } else if (reason === "expired") {
+          showMicClosedBar("⏰ O microfone fechou. Se quiser, toque para abrir de novo.", "🎤 Abrir de novo");
+          speak("O microfone fechou. Se quiser, toque para abrir de novo.");
+        } else {
+          showMicClosedBar("🔇 Microfone fechado. Quando quiser, abra de novo.", "🎤 Abrir de novo");
+        }
+      }
+      function sessionRecStart() {
+        if (!micSession.active || micSession.suspended || micSession.rec || state.listening) return;
+        var rec;
+        try { rec = new SR(); } catch (e) { return; }
+        rec.lang = "pt-BR";
+        rec.interimResults = true;
+        rec.maxAlternatives = 3;
+        micSession.rec = rec;
+        rec.onstart = function () {
+          /* Escuta REAL acontecendo: ponto verde pulsando + convite no selo. */
+          setMicDot(true);
+          setHeard("🎤 Estou ouvindo — pode falar!");
+        };
+        rec.onresult = function (ev) {
+          var finalText = "", interimText = "";
+          try {
+            for (var r = 0; r < ev.results.length; r++) {
+              var res = ev.results[r];
+              var txt = (res[0] && res[0].transcript) || "";
+              if (res.isFinal) finalText += " " + txt; else interimText += " " + txt;
+            }
+          } catch (e) {}
+          if (interimText.trim()) setHeard("🎤 Ouvindo: “" + interimText.trim().toLowerCase() + "…”");
+          if (finalText.trim()) {
+            micSession.errCount = 0;
+            handleSessionCommand(finalText.trim().toLowerCase());
+          }
+        };
+        rec.onerror = function (ev) {
+          var err = (ev && ev.error) || "";
+          if (micSession.rec === rec) micSession.rec = null;
+          if (err === "not-allowed" || err === "service-not-allowed") {
+            endMicSession("denied");
+            return;
+          }
+          /* "aborted" é o nosso próprio corte (a Maga vai falar): não é erro. */
+          if (!micSession.active || micSession.suspended || err === "aborted") return;
+          micSession.errCount++;
+          if (micSession.errCount >= 3) {
+            /* Erros repetidos: para o ciclo de reinício em vez de girar em silêncio. */
+            endMicSession("errors");
+            return;
+          }
+          if (err === "network") {
+            setHeard("⚠️ O reconhecimento de voz precisa de internet. Confira a conexão — continuo tentando ouvir.");
+          } else if (err === "audio-capture") {
+            setHeard("⚠️ Não encontrei um microfone funcionando neste aparelho. Confira e fale mais perto do celular.");
+          } else {
+            setHeard("⚠️ Não consegui te ouvir — confira a permissão do microfone e fale mais perto do celular.");
+          }
+          setMicDot(false);
+        };
+        rec.onend = function () {
+          if (micSession.rec === rec) micSession.rec = null;
+          if (micSession.active && !micSession.suspended && !state.listening && !micSession.rec) {
+            setTimeout(sessionRecStart, 350);
+          }
+        };
+        try { rec.start(); } catch (e) { if (micSession.rec === rec) micSession.rec = null; }
+      }
+      function sessionSuspend() {
+        if (!micSession.active) return;
+        micSession.suspended = true;
+        if (micSession.rec) {
+          /* Limpa a referência na hora: a retomada cria um reconhecedor novo,
+             sem depender do onend do antigo. */
+          var old = micSession.rec;
+          micSession.rec = null;
+          try { old.abort(); } catch (e) {}
+        }
+        setMicDot(false);
+        setHeard("🔊 A Maga está falando… quando ela terminar, eu volto a ouvir você.");
+      }
+      function sessionResume() {
+        if (!micSession.active) return;
+        micSession.suspended = false;
+        /* Trava curta, só contra o eco imediato da própria retomada. */
+        micSession.lockUntil = Date.now() + 400;
+        sessionRecStart();
+      }
+      function lockCmd() { micSession.lockUntil = Date.now() + 900; }
+      /* Interpreta a fala conforme a etapa atual da brincadeira.
+         NADA é ignorado em silêncio: tudo que a pessoa fala aparece no selo
+         ("Ouvi: …") e, quando não é um comando conhecido, a Maga responde
+         em voz alta orientando o próximo passo. */
+      function handleSessionCommand(t) {
+        if (!micSession.active || !t) return;
+        setHeard("🎤 Ouvi: “" + t + "”");
+        if (Date.now() < micSession.lockUntil) return;
+        var ctx = state.micContext;
+        if (ctx === "answer") {
+          if (/n(ã|a)o era|n(ã|a)o é esse|n(ã|a)o foi|errou|errado|outro|diferente/.test(t)) { lockCmd(); onMiss(); return; }
+          if (/era esse|era isso|isso mesmo|acertou|certinho|\bsim\b/.test(t)) { lockCmd(); onHit(); return; }
+          magaReply("Ouvi “" + t + "”, mas não entendi. Era esse que você memorizou? Diga “era esse” ou “não era” — ou toque em um dos botões.", "mic-status-answer");
+          return;
+        }
+        if (ctx === "again") {
+          if (/de novo|outra vez|tentar de novo|continuar|próxima|proxima|pode ir/.test(t)) { lockCmd(); advanceAndStart(); return; }
+          magaReply("Ouvi “" + t + "”. Para brincar outra vez, diga “de novo” — ou toque no botão na tela.", "mic-status-again");
+          return;
+        }
+        if (ctx === "step") {
+          if (/pronto|continu|já pensei|ja pensei|fiz a conta|memorizei|pode revelar|revelar/.test(t)) {
+            var next = $("btn-next1") || $("btn-next2") || $("btn-next3");
+            if (next) { lockCmd(); next.click(); return; }
+          }
+          magaReply("Ouvi “" + t + "”. Quando terminar esta etapa, diga “pronto” — ou toque no botão para avançar.");
+          return;
+        }
+        if (ctx === "name") {
+          if (/come(ç|c)ar|iniciar/.test(t)) { lockCmd(); startMatch(); return; }
+          var inputId = null;
+          if (!$("player-name").value.trim()) inputId = "player-name";
+          else if (state.players === 2 && !$("player-name-2").value.trim()) inputId = "player-name-2";
+          if (!inputId) {
+            var noted = $("player-name").value.trim();
+            magaReply("Já anotei seu nome: " + noted + ". Se quiser trocar, apague no campo e fale o novo nome. Para começar, diga “começar” ou toque no botão.", "mic-status-name", "Já anotei seu nome: " + noted + ".");
+            return;
+          }
+          var nm = extractSpokenName(t);
+          if (nm) {
+            $(inputId).value = nm;
+            magaReply("Anotei: " + nm + ". Prazer, " + nm + "! Eu sou a Maga. Quando quiser começar, diga “começar” ou toque no botão.", "mic-status-name", "Ouvi: " + nm + ". Se não for isso, é só apagar e escrever.");
+            return;
+          }
+          magaReply("Ouvi “" + t + "”, mas não peguei um nome aí. Diga, por exemplo: “meu nome é Maria” — ou escreva no campo, sem problema.", "mic-status-name");
+          return;
+        }
+        /* ctx "none" (concentração): a Maga não fala por cima do momento —
+           registra no selo e orienta só em texto. */
+        setHeard("🎤 Ouvi: “" + t + "” — agora é só pensar, sem falar, que eu estou me concentrando…");
+      }
+
+      /* Extrai um nome de QUALQUER frase: "meu nome é Augusto", "me chamo
+         Maria Clara", "eu sou o Pedro" — ou só o nome dito sozinho.
+         Sem limite de palavras na frase. */
+      function extractSpokenName(t) {
+        var s = " " + String(t || "").toLowerCase().replace(/[.!?,;:]/g, " ") + " ";
+        var m = s.match(/(?:meu nome (?:é|eh)|me chamo|pode me chamar de|chama de|eu sou(?: o| a)?)\s+([a-zà-öø-ÿ' -]+)/);
+        var cand = m ? m[1] : null;
+        if (!cand) {
+          if (/(pronto|de novo|era esse|n(ã|a)o era|come(ç|c)ar|continu|revelar)/.test(s)) return "";
+          var words = s.trim().split(/\s+/).filter(function (w) {
+            return ["é", "eh", "o", "a", "meu", "nome", "de", "do", "da"].indexOf(w) === -1;
+          });
+          if (words.length >= 1 && words.length <= 3) cand = words.join(" ");
+        }
+        if (!cand) return "";
+        /* Corta a captura onde a conversa continua ("…Augusto, eu falo…"). */
+        var STOPW = ["eu", "você", "voce", "aqui", "agora", "falo", "falar", "oi", "olá", "ola", "entendeu", "estou", "tô", "aí", "ai", "né", "ne", "então", "entao", "quero", "vou", "e"];
+        var rawW = cand.trim().split(/\s+/), keptW = [];
+        for (var wi = 0; wi < rawW.length && keptW.length < 3; wi++) {
+          if (STOPW.indexOf(rawW[wi]) !== -1) break;
+          keptW.push(rawW[wi]);
+        }
+        cand = keptW.join(" ");
+        if (!/^[a-zà-öø-ÿ' -]+$/.test(cand)) return "";
+        if (cand.replace(/[^a-zà-öø-ÿ]/g, "").length < 2) return "";
+        return cleanSpokenName(cand);
+      }
+      function cleanSpokenName(t) {
+        var s = String(t || "").replace(/[.!?,;]/g, "").trim().slice(0, 30);
+        if (!s) return "";
+        return s.split(/\s+/).map(function (w) {
+          return w.charAt(0).toUpperCase() + w.slice(1);
+        }).join(" ");
+      }
+      function hey() { var n = curName(); return n ? ", " + n : ""; }
+      function escName(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      var RANK_SPEAK = { "A": "Ás", "J": "Valete", "Q": "Dama", "K": "Rei" };
+      var SUIT_SPEAK = { "♠": "de espadas", "♥": "de copas", "♦": "de ouros", "♣": "de paus" };
+      function speakableItem(mode, item) {
+        if (mode === "simbolo") return "o símbolo que você memorizou";
+        if (mode === "cor") return item.name;
+        if (mode === "fruta") return item;
+        var rank = item.label.slice(0, item.label.length - 1);
+        var suit = item.label.slice(item.label.length - 1);
+        return (RANK_SPEAK[rank] || rank) + " " + (SUIT_SPEAK[suit] || "");
+      }
+
+      function randomItem(mode, exclude) {
+        var item, guard = 0;
+        do {
+          if (mode === "simbolo") item = pick(GLYPHS);
+          else if (mode === "cor") item = pick(COLORS);
+          else if (mode === "fruta") item = pick(FRUITS);
+          else { var r = pick(RANKS), s = pick(SUITS); item = { label: r + s.s, red: s.red }; }
+          guard++;
+        } while (exclude && sameItem(mode, item, exclude) && guard < 60);
+        return item;
+      }
+      function sameItem(mode, a, b) {
+        if (!a || !b) return false;
+        if (mode === "cor") return a.name === b.name;
+        if (mode === "carta") return a.label === b.label;
+        return a === b;
+      }
+
+      /* Build the enchanted table: every multiple of 9 carries the secret item.
+         A few decoy secrets are sprinkled elsewhere so the pattern stays hidden. */
+      function buildTable() {
+        state.secret = randomItem(state.mode, state.secret);
+        var cells = [];
+        for (var n = 0; n <= 99; n++) {
+          cells.push(n % 9 === 0 ? state.secret : randomItem(state.mode, state.secret));
+        }
+        var decoys = 0;
+        while (decoys < 6) {
+          var idx = rand(100);
+          if (idx % 9 !== 0) { cells[idx] = state.secret; decoys++; }
+        }
+        state.cells = cells;
+      }
+
+      function cellInner(mode, item) {
+        if (mode === "simbolo") return '<span class="sym">' + item + "</span>";
+        if (mode === "cor") return '<span class="swatch" style="background:' + item.hex + '"></span>';
+        if (mode === "carta") return '<span class="cardface ' + (item.red ? "red" : "black") + '">' + item.label + "</span>";
+        return '<span class="word">' + item + "</span>";
+      }
+
+      function revealHTML(mode, item) {
+        if (mode === "simbolo") return '<div class="reveal-item" aria-label="Símbolo revelado">' + item + "</div>";
+        if (mode === "cor") return '<div class="reveal-orb" style="background:' + item.hex + '"></div><div class="reveal-item word">' + item.name + "</div>";
+        if (mode === "carta") return '<div class="reveal-card"><span class="cardface ' + (item.red ? "red" : "black") + '">' + item.label + "</span></div>";
+        return '<div class="reveal-item word">' + item + "</div>";
+      }
+
+      /* ================= Stage rendering ================= */
+      var stageBody = $("stage-body"), stageActions = $("stage-actions");
+
+      function setProgress(step) {
+        var dots = $("progress").children;
+        for (var i = 0; i < dots.length; i++) {
+          dots[i].className = "dot" + (i < step ? " done" : (i === step ? " on" : ""));
+        }
+      }
+      function playerLabel(i) {
+        return state.names[i] ? state.names[i] : (i === 0 ? "Pessoa 1" : "Pessoa 2");
+      }
+      function scoreText() {
+        return playerLabel(0) + " " + state.scores[0] + " × " + state.scores[1] + " " + playerLabel(1);
+      }
+      function updateChips() {
+        $("chip-round").textContent = "Rodada " + state.round + " · " + MODE_INFO[state.mode].label +
+          (state.players === 2 ? " · Vez de " + playerLabel(state.turn) : "");
+        $("chip-streak").textContent = state.players === 2
+          ? "Placar: " + scoreText()
+          : "Acertos seguidos: " + state.streak;
+      }
+      function setActions(html) { stageActions.innerHTML = html; }
+      function primaryBtn(id, label) { return '<button type="button" class="btn btn-primary" id="' + id + '">' + label + "</button>"; }
+      function bind(id, fn) { var el = $(id); if (el) el.addEventListener("click", fn); }
+
+      var ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+      var ICON_CALC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01" stroke-linecap="round" stroke-width="2"/></svg>';
+      var ICON_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l2.1 5.3L20 9l-4.3 3.9 1.2 5.8L12 15.7l-4.9 3 1.2-5.8L4 9l5.9-.7z" stroke-linejoin="round"/></svg>';
+
+      function startMatch() {
+        state.names[0] = $("player-name").value.trim().slice(0, 30);
+        state.names[1] = state.players === 2 ? $("player-name-2").value.trim().slice(0, 30) : "";
+        state.name = state.names[0];
+        state.round = 0;
+        state.streak = 0;
+        state.best = 0;
+        state.scores = [0, 0];
+        state.turn = 0;
+        state.introduced = false;
+        startRound();
+      }
+      function advanceAndStart() {
+        if (state.players === 2) state.turn = 1 - state.turn;
+        startRound();
+      }
+      function startRound() {
+        clearTimers();
+        state.round++;
+        state.method = Math.random() < 0.5 ? "soma" : "inverte";
+        buildTable();
+        $("screen-intro").classList.add("hidden");
+        $("screen-stage").classList.remove("hidden");
+        updateChips();
+        stepThink();
+        window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      }
+
+      function stepThink() {
+        setProgress(0);
+        state.micContext = "step";
+        var nm = curName();
+        var passNote = (state.players === 2 && state.round > 1 && nm)
+          ? "<p><b>Passe o celular para " + escName(nm) + "</b> — agora é a vez dessa pessoa pensar.</p>" : "";
+        stageBody.innerHTML =
+          '<div class="big-ic">' + ICON_EYE + "</div>" +
+          (nm ? "<h2>Sua vez, " + escName(nm) + "!</h2>" : "<h2>Pense em um número</h2>") +
+          passNote +
+          "<p>Escolha <b>qualquer número de dois algarismos</b>, de 10 a 99. Guarde só na sua cabeça — <b>não digite, não toque, não fale em voz alta</b>.</p>" +
+          "<p>Pode tentar me enganar: escolha o número mais difícil que você imaginar. Eu espero.</p>";
+        setActions(primaryBtn("btn-next1", "Já pensei — continuar"));
+        bind("btn-next1", stepCalc);
+        var intro = "";
+        if (!state.introduced) {
+          state.introduced = true;
+          intro = "Oi! Eu sou a Maga, sua anfitriã do Mente Mágica. Vou te acompanhar nessa brincadeira e tentar ler a sua mente. ";
+        }
+        var turnSpeech = "";
+        if (state.players === 2) {
+          turnSpeech = nm ? "Agora é a sua vez, " + nm + "! Pegue o celular. " : "Agora é a vez da próxima pessoa! Pegue o celular. ";
+        } else if (nm) {
+          turnSpeech = "Sua vez, " + nm + "! ";
+        }
+        speak(intro + turnSpeech +
+          "Pense em um número de dois algarismos, de dez a noventa e nove. Guarde só na sua cabeça. Não digite nada, não toque em nada. Só pense.");
+      }
+
+      function stepCalc() {
+        setProgress(1);
+        state.micContext = "step";
+        var ex, html, speech;
+        if (state.method === "soma") {
+          ex = pick([42, 53, 67, 74, 86, 91]);
+          var d = String(ex).split(""), sum = (+d[0]) + (+d[1]);
+          html =
+            "<h2>Agora, a continha secreta</h2>" +
+            "<p>Some os <b>dois algarismos</b> do seu número e <b>subtraia essa soma do número que você pensou</b>. Guarde o resultado na cabeça.</p>" +
+            '<div class="example">Exemplo com o número <b>' + ex + "</b>: " + d[0] + " + " + d[1] + " = " + sum + " → " + ex + " − " + sum + " = <b>" + (ex - sum) + "</b></div>" +
+            "<p>Faça com o <b>seu</b> número, sem pressa. O resultado é a chave da sua mente.</p>";
+          speech = "Agora, a continha secreta" + hey() + ". Some os dois algarismos do seu número e subtraia essa soma do número que você pensou. " +
+            "Por exemplo, com o número " + ex + ": " + d[0] + " mais " + d[1] + " é igual a " + sum + ". E " + ex + " menos " + sum + " é igual a " + (ex - sum) + ". Faça com o seu número, sem pressa.";
+        } else {
+          ex = pick([47, 58, 63, 79, 84, 92]);
+          var rev = +(String(ex).split("").reverse().join(""));
+          var hi = Math.max(ex, rev), lo = Math.min(ex, rev);
+          html =
+            "<h2>Agora, a continha secreta</h2>" +
+            "<p><b>Inverta os algarismos</b> do seu número e <b>subtraia o menor do maior</b>. Guarde o resultado na cabeça.</p>" +
+            '<div class="example">Exemplo com o número <b>' + ex + "</b>: invertido vira " + rev + " → " + hi + " − " + lo + " = <b>" + (hi - lo) + "</b></div>" +
+            "<p>Faça com o <b>seu</b> número, sem pressa. Se os dois algarismos forem iguais, o resultado é zero — sem problema.</p>";
+          speech = "Agora, a continha secreta" + hey() + ". Inverta os algarismos do seu número e subtraia o menor do maior. " +
+            "Por exemplo, com o número " + ex + ": invertido, vira " + rev + ". E " + hi + " menos " + lo + " é igual a " + (hi - lo) + ". Faça com o seu número, sem pressa.";
+        }
+        stageBody.innerHTML = '<div class="big-ic">' + ICON_CALC + "</div>" + html;
+        setActions(primaryBtn("btn-next2", "Fiz a conta — continuar"));
+        bind("btn-next2", stepTable);
+        speak(speech);
+      }
+
+      function stepTable() {
+        setProgress(2);
+        state.micContext = "step";
+        var itemName = MODE_INFO[state.mode].itemName;
+        var grid = '<div class="grid" role="img" aria-label="Tabela encantada de 0 a 99">';
+        for (var n = 0; n <= 99; n++) {
+          grid += '<div class="cell"><span class="num">' + n + "</span>" + cellInner(state.mode, state.cells[n]) + "</div>";
+        }
+        grid += "</div>";
+        stageBody.innerHTML =
+          '<div class="table-title"><div class="big-ic" style="margin-bottom:4px;">' + ICON_STAR + "</div>" +
+          "<h2>A tabela encantada</h2>" +
+          "<p>Encontre o <b>seu resultado</b> na tabela e memorize <b>" + itemName + "</b> que está ao lado dele. Fixe bem na mente… eu já estou de olho.</p></div>" +
+          grid +
+          '<p class="secret-note">Memorizou? Então feche os olhos por dois segundos e imagine ' + itemName + " brilhando.</p>";
+        setActions(primaryBtn("btn-next3", "Memorizei — pode revelar!"));
+        bind("btn-next3", stepConcentrate);
+        speak("Abra a tabela encantada" + hey() + ". Ache o seu resultado nela e memorize " + itemName + " que está ao lado dele. Fixe bem na mente. Eu já estou de olho.");
+      }
+
+      function stepConcentrate() {
+        setProgress(3);
+        state.micContext = "none";
+        stageBody.innerHTML =
+          '<div class="orb-wrap"><div class="orb"><div class="mist"></div></div><div class="orb-base"></div></div>' +
+          '<p class="conc-text" id="conc-text">Concentrando…</p>' +
+          '<div class="conc-bar"><i id="conc-fill"></i></div>' +
+          '<p class="secret-note">Não toque em nada. Só pense em ' + MODE_INFO[state.mode].itemName + ".</p>";
+        setActions("");
+        speak("Concentre-se" + hey() + ". Não toque em nada. Só pense em " + MODE_INFO[state.mode].itemName + ". Estou lendo a sua mente… está ficando mais claro…");
+        var phrases = ["Concentrando…", "Sinto uma presença na sua mente…", "Está ficando mais claro…", "Quase lá… não desvie o pensamento…"];
+        var fill = $("conc-fill"), txt = $("conc-text");
+        var total = reducedMotion ? 500 : 2600, stepMs = total / phrases.length;
+        phrases.forEach(function (p, i) {
+          later(function () { if (txt) txt.textContent = p; if (fill) fill.style.width = Math.round(((i + 1) / phrases.length) * 100) + "%"; }, i * stepMs);
+        });
+        later(stepReveal, total + 250);
+      }
+
+      function stepReveal() {
+        anmPing('https://abacus.jasoncameron.dev/hit/anm-desafios-la/mente-rodadas');
+        anmPing('https://abacus.jasoncameron.dev/hit/anm-desafios-la/mente-rodadas-' + ANM_ORIGEM);
+        setProgress(3);
+        state.answered = false;
+        state.micContext = "answer";
+        updateChips();
+        stageBody.innerHTML =
+          "<h2>A sua mente revelou…</h2>" +
+          '<div class="reveal-box" id="reveal-box">' + revealHTML(state.mode, state.secret) + "</div>" +
+          "<p><b>Era exatamente isso que você memorizou?</b></p>" +
+          '<div id="miss-slot"></div>' +
+          '<p class="mic-status" id="mic-status-answer" aria-live="polite"></p>';
+        setActions(
+          '<div class="btn-row two" style="margin-top:0;">' +
+          '<button type="button" class="btn btn-gold" id="btn-hit">Era esse mesmo!</button>' +
+          '<button type="button" class="btn btn-ghost" id="btn-miss">Não era esse</button></div>' +
+          (micEnabled() ? '<div class="btn-row" style="margin-top:14px;"><button type="button" class="mic-big" id="btn-mic-answer"><span class="mic-sym" aria-hidden="true">🎤</span><span class="mic-main">TOQUE AQUI PARA FALAR</span><span class="mic-sub">responda falando: “era esse” ou “não era”</span></button></div>' : "")
+        );
+        bind("btn-hit", onHit);
+        bind("btn-miss", onMiss);
+        bind("btn-mic-answer", function () {
+          listen(function (t) {
+            var st = $("mic-status-answer");
+            if (/\bn(a|ã)o\b|errad|outro|diferente/.test(t)) { onMiss(); return; }
+            if (/era|esse|isso|sim|acertou|exato|cert/.test(t)) { onHit(); return; }
+            if (st) st.textContent = "Ouvi “" + t + "”, mas não entendi — toque em um dos botões, sem problema.";
+            speak("Ouvi “" + t + "”, mas não entendi. Toque em um dos botões: era esse, ou não era.");
+          }, $("mic-status-answer"), $("btn-mic-answer"));
+        });
+        burst();
+        chime();
+        speak("A sua mente revelou: " + speakableItem(state.mode, state.secret) + "! Era exatamente isso que você memorizou" + hey() + "?");
+      }
+
+      function pairComment() {
+        /* Comentário da anfitriã ao fim de cada par de rodadas (2 pessoas). */
+        if (state.players !== 2 || state.turn !== 1) return "";
+        if (state.scores[0] === state.scores[1]) return "E o placar está empatado: " + scoreText() + ". A próxima rodada desempata!";
+        var leader = state.scores[0] > state.scores[1] ? 0 : 1;
+        return "Placar até agora: " + scoreText() + ". " + playerLabel(leader) + " está na frente — mas a Maga lê a mente dos dois igualzinho!";
+      }
+      function onHit() {
+        if (state.answered) return;
+        state.answered = true;
+        state.micContext = "again";
+        state.streak++;
+        if (state.streak > state.best) state.best = state.streak;
+        if (state.players === 2) state.scores[state.turn]++;
+        updateChips();
+        var cheers = [
+          "Eu sabia. Sua mente é um livro aberto para mim.",
+          "De novo! Pode tentar me enganar na próxima — eu deixo você tentar.",
+          "Impressionante? Então chama alguém para ver você brincar."
+        ];
+        var comment = pairComment();
+        var againLabel = state.players === 2 ? "Passar o celular para " + nextName() : "Brincar de novo";
+        stageBody.innerHTML =
+          "<h2>" + pick(cheers) + "</h2>" +
+          '<div class="reveal-box">' + revealHTML(state.mode, state.secret) + "</div>" +
+          "<p>Rodadas encantadas: <b>" + state.round + "</b> · Acertos seguidos: <b>" + state.streak + "</b>" +
+          (state.best > 1 ? " · Seu recorde: <b>" + state.best + "</b>" : "") + "</p>" +
+          (state.players === 2 ? '<div class="score-line"><b>Placar:</b> ' + escName(scoreText()) + (comment ? "<br />" + escName(comment) : "") + "</div>" : "") +
+          '<p class="secret-note">Na próxima rodada, <b>tudo embaralha de novo</b>: outro símbolo, outra tabela, outro caminho. Nunca é o mesmo truque duas vezes.</p>' +
+          '<p class="mic-status" id="mic-status-again" aria-live="polite"></p>';
+        setActions(
+          primaryBtn("btn-again", againLabel) +
+          (micEnabled() && state.players === 1 ? '<div class="btn-row" style="margin-top:14px;"><button type="button" class="mic-big" id="btn-mic-again"><span class="mic-sym" aria-hidden="true">🎤</span><span class="mic-main">TOQUE AQUI PARA FALAR</span><span class="mic-sub">e diga “de novo” para brincar outra vez</span></button></div>' : "") +
+          '<div class="btn-row" style="margin-top:10px;"><button type="button" class="btn btn-ghost" id="btn-change">Trocar de truque</button></div>'
+        );
+        bind("btn-again", advanceAndStart);
+        bind("btn-change", backToIntro);
+        bind("btn-mic-again", function () {
+          listen(function (t) {
+            if (/de novo|outra|sim|quero|continu/.test(t)) { advanceAndStart(); return; }
+            var st = $("mic-status-again");
+            if (st) st.textContent = "Ouvi “" + t + "” — para continuar, diga “de novo” ou toque no botão.";
+            speak("Ouvi “" + t + "”. Para continuar, diga “de novo” ou toque no botão.");
+          }, $("mic-status-again"), $("btn-mic-again"));
+        });
+        burst();
+        speak("Acertei" + hey() + "! Eu sabia. Sua mente é um livro aberto para mim. " +
+          (comment ? comment + " " : "") +
+          (state.players === 2 ? "Agora passe o celular para " + nextName() + "." : "Quer brincar de novo? Tudo vai embaralhar outra vez."));
+      }
+
+      function onMiss() {
+        if (state.answered) return;
+        state.answered = true;
+        state.micContext = "again";
+        state.streak = 0;
+        updateChips();
+        var comment = pairComment();
+        var retryLabel = state.players === 2 ? "Passar o celular para " + nextName() : "Tentar de novo";
+        $("miss-slot").innerHTML =
+          '<div class="miss-box"><p><b>Hum… então a continha escapou no caminho.</b> Quase sempre é um destes:</p>' +
+          "<ul><li>O número pensado precisa ter <b>dois algarismos</b> (de 10 a 99).</li>" +
+          (state.method === "soma"
+            ? "<li>Some os dois algarismos e subtraia a soma do número pensado — confira com calma.</li>"
+            : "<li>Inverta os algarismos e subtraia o menor do maior — confira com calma.</li>") +
+          "<li>Na tabela, confira o símbolo ao lado do <b>resultado</b>, não do número original.</li></ul></div>" +
+          (state.players === 2 ? '<div class="score-line"><b>Placar:</b> ' + escName(scoreText()) + (comment ? "<br />" + escName(comment) : "") + "</div>" : "");
+        setActions(
+          primaryBtn("btn-retry", retryLabel) +
+          '<div class="btn-row" style="margin-top:10px;"><button type="button" class="btn btn-ghost" id="btn-change2">Trocar de truque</button></div>'
+        );
+        bind("btn-retry", advanceAndStart);
+        bind("btn-change2", backToIntro);
+        speak("Hum" + hey() + ". Então a continha escapou no caminho. Confira as dicas na tela, com calma. " +
+          (comment ? comment + " " : "") +
+          (state.players === 2 ? "Agora passe o celular para " + nextName() + "." : "E tente de novo."));
+      }
+
+      function backToIntro() {
+        clearTimers();
+        stopSpeak();
+        state.micContext = "name";
+        $("screen-stage").classList.add("hidden");
+        $("screen-intro").classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      }
+
+      /* ================= Effects ================= */
+      function burst() {
+        if (reducedMotion) return;
+        var box = $("reveal-box");
+        if (!box) return;
+        var colors = ["#6d28d9", "#d4a017", "#a78bfa", "#e7c65a"];
+        for (var i = 0; i < 22; i++) {
+          var s = document.createElement("span");
+          s.className = "spark";
+          var ang = Math.random() * Math.PI * 2, dist = 70 + Math.random() * 110;
+          s.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+          s.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+          s.style.left = "50%"; s.style.top = "42%";
+          s.style.background = pick(colors);
+          box.appendChild(s);
+          (function (el) { setTimeout(function () { el.remove(); }, 1000); })(s);
+        }
+      }
+
+      var audioCtx = null;
+      function chime() {
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          var t = audioCtx.currentTime;
+          [523.25, 659.25, 783.99].forEach(function (f, i) {
+            var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = "sine"; o.frequency.value = f;
+            g.gain.setValueAtTime(0.0001, t + i * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.12, t + i * 0.09 + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 0.5);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.55);
+          });
+        } catch (e) { /* som é enfeite: silêncio também funciona */ }
+      }
+
+      /* ================= Wiring ================= */
+      var modeBtns = document.querySelectorAll(".mode");
+      modeBtns.forEach(function (b) {
+        b.addEventListener("click", function () {
+          modeBtns.forEach(function (x) { x.setAttribute("aria-checked", "false"); });
+          b.setAttribute("aria-checked", "true");
+          state.mode = b.getAttribute("data-mode");
+          state.secret = null;
+        });
+      });
+      $("btn-start").addEventListener("click", startMatch);
+      $("btn-start-skip").addEventListener("click", function () {
+        $("player-name").value = "";
+        $("player-name-2").value = "";
+        startMatch();
+      });
+
+      /* Quantidade de pessoas: 1 ou 2 revezando o celular. */
+      var playerBtns = document.querySelectorAll("[data-players]");
+      playerBtns.forEach(function (b) {
+        b.addEventListener("click", function () {
+          playerBtns.forEach(function (x) { x.setAttribute("aria-checked", "false"); });
+          b.setAttribute("aria-checked", "true");
+          state.players = +(b.getAttribute("data-players"));
+          $("name-box-2").classList.toggle("hidden", state.players !== 2);
+          $("label-name-1").firstChild.textContent = state.players === 2 ? "Nome da primeira pessoa " : "Como a Maga pode te chamar? ";
+        });
+      });
+
+      /* Microfone para dizer o nome em vez de digitar. */
+      function bindNameMic(btnId, inputId) {
+        var btn = $(btnId);
+        if (!btn) return;
+        btn.addEventListener("click", function () {
+          listen(function (t) {
+            var nm = extractSpokenName(t);
+            var st = $("mic-status-name");
+            if (nm) {
+              $(inputId).value = nm;
+              if (st) st.textContent = "Ouvi: " + nm + ". Se não for isso, é só apagar e escrever.";
+              speak("Ouvi " + nm + ". Prazer, " + nm + "! Eu sou a Maga.");
+            } else {
+              if (st) st.textContent = "Não peguei um nome aí — diga “meu nome é…” ou escreva, sem problema.";
+              speak("Não peguei um nome aí. Toque no microfone e diga: meu nome é… — ou escreva no campo, sem problema.");
+            }
+          }, $("mic-status-name"), btn);
+        });
+      }
+      bindNameMic("mic-name-1", "player-name");
+      bindNameMic("mic-name-2", "player-name-2");
+
+      /* Microfone aberto por tempo: escolha de 1, 2 ou 3 minutos (padrão 2). */
+      var durBtns = document.querySelectorAll(".dur-opt");
+      durBtns.forEach(function (b) {
+        b.addEventListener("click", function () {
+          durBtns.forEach(function (x) { x.setAttribute("aria-checked", "false"); });
+          b.setAttribute("aria-checked", "true");
+          micSession.durationMin = +(b.getAttribute("data-dur"));
+          updateOpenMicPanel();
+          var bar = $("mic-bar");
+          if (bar && bar.classList.contains("idle")) showMicIdleBar();
+        });
+      });
+      $("btn-openmic").addEventListener("click", startMicSession);
+      updateOpenMicPanel();
+
+      /* Três modos de áudio, sempre visíveis no topo. */
+      var audioBtns = document.querySelectorAll(".audio-opt");
+      function renderAudioBtns() {
+        audioBtns.forEach(function (b) {
+          b.setAttribute("aria-pressed", b.getAttribute("data-audio") === state.audioMode ? "true" : "false");
+        });
+      }
+      function setAudioMode(m) {
+        state.audioMode = m;
+        if (m !== "both") endMicSession("off");
+        state.voice = (m !== "off") && !!synth;
+        renderAudioBtns();
+        refreshMicUI();
+        if (m === "off") { stopSpeak(); return; }
+        if (m === "host") speak("Oi! Eu sou a Maga, sua anfitriã. Voz ligada: eu falo com você o caminho todo.");
+        else if (SR) speak("Oi! Eu sou a Maga, sua anfitriã. Agora nós dois falamos: quando for a sua vez, um botão enorme com um microfone vai piscar no meio da tela. Toque nele para me responder. E quando o celular perguntar, toque em Permitir o microfone — sem isso eu não consigo te ouvir.");
+      }
+      audioBtns.forEach(function (b) {
+        b.addEventListener("click", function () { setAudioMode(b.getAttribute("data-audio")); });
+      });
+      if (!synth) { state.voice = false; state.audioMode = "off"; }
+      renderAudioBtns();
+      refreshMicUI();
+
+      /* Swipe left advances the current step (buttons remain the primary path). */
+      var touchX = null;
+      document.addEventListener("touchstart", function (e) {
+        touchX = e.changedTouches[0].clientX;
+      }, { passive: true });
+      document.addEventListener("touchend", function (e) {
+        if (touchX === null) return;
+        var dx = e.changedTouches[0].clientX - touchX;
+        touchX = null;
+        if (dx > -60) return;
+        if (!$("screen-intro").classList.contains("hidden")) { startMatch(); return; }
+        var next = $("btn-next1") || $("btn-next2") || $("btn-next3") || $("btn-again") || $("btn-retry");
+        if (next) next.click();
+      }, { passive: true });
+    </script>
+  </body>
+</html>
