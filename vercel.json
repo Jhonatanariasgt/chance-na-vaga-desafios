@@ -1,14 +1,1 @@
-{
-  "redirects": [
-    { "source": "/", "destination": "https://www.chancenavaga.com.br/", "permanent": false }
-  ],
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-      ]
-    }
-  ]
-}
+{"headers":[{"headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"}],"source":"/(.*)"}],"redirects":[{"destination":"/desafios/","permanent":false,"source":"/"}]}
