@@ -349,7 +349,7 @@
       .exp-panel .p-need .lbl{ color:var(--blue); font-weight:800; }
       .exp-panel .p-src{ font-size:.78rem; font-weight:600; opacity:.75; margin:0; }
 
-      /* ---------- Consentimento: salvar a pontuação (opcional) ---------- */
+      /* ---------- Consentimento: pontuação sempre registrada ---------- */
       .consent-card{ border:2px solid var(--teal,#0aa47a); background:#f2fbf7; }
       .consent-card h2{ margin-top:0; }
       .consent-card p{ font-weight:600; line-height:1.55; }
@@ -451,6 +451,11 @@
       .vaga-fold .fold-head{ font-size:.98rem; }
       .vaga-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
       .vaga-chip.sel{ background:var(--violet); color:#fff; }
+      /* MUDANÇA 17dez (7) + REVISÃO 18dez: aviso fixo do registro automático — a pontuação é SEMPRE registrada (o botão de retirada foi removido por decisão do Augusto em 18 dez) */
+      .aviso-registro{
+        margin:8px auto 0; max-width:58ch; background:#fff; border:1.5px solid #bfe6d8; border-radius:14px;
+        padding:10px 14px; font-weight:600; font-size:.92rem; line-height:1.5; text-align:center; color:var(--ink);
+      }
 
     </style>
   </head>
@@ -464,6 +469,7 @@
           <span class="hero-badge">Desafio das Profissões</span>
           <h1>Quanto você sabe sobre <span class="hl">currículo</span>, <span class="hl2">entrevista</span> e as profissões do futuro?</h1>
           <div class="free-note decl-line">✅ Participar é grátis: é um treino para ajudar você a se preparar.</div>
+          <p class="aviso-registro">📋 Sua participação, suas respostas e sua pontuação ficam registradas e podem ser vistas pelas empresas parceiras somente para o processo da vaga (análise e indicação). A pontuação não aprova nem reprova ninguém.</p>
         </div>
 
         <div class="card" id="cardInicio">
@@ -809,10 +815,50 @@
       return c;
     }
     /* Registro da participação para o relatório: primeiro nome + celular + código + origem
-       + área concluída. A pontuação SÓ entra se o participante marcar a caixinha de
-       consentimento ao final daquela área (ver anmMontarConsentimento). Sem marcar,
-       a pontuação NUNCA é enviada. Cai no e-mail oficial; falha em silêncio. */
+       + área concluída + vaga. A pontuação vai JUNTO, SEMPRE: registro automático com
+       aviso fixo na tela inicial (ver anmMontarConsentimento). REVISÃO 18 dez: o botão
+       de retirada da pontuação foi REMOVIDO a pedido do Augusto — não há exceção:
+       salvou_pontuacao é sempre "sim" e os campos de pontuação sempre acompanham o
+       registro. Cai no e-mail oficial; falha em silêncio. */
     var ANM_REGISTRO_URL = "https://formsubmit.co/ajax/augustoshow46@gmail.com";
+    var ANM_FORMS_URL = "https://docs.google.com/forms/d/e/1FAIpQLSfqHgyFUYulXhcG6we3h8tyQR1gjCcxQbmSD4jqKY14VV6OFg/formResponse";
+    /* DETALHE QUESTÃO POR QUESTÃO (decisão de 18 dez, sugestão do jornalista):
+       monta o texto do campo "detalhe" do registro — uma linha por questão da
+       partida concluída, com o nível da questão (o banco do desafio traz d:
+       1 fácil, 2 médio, 3 desafiador), se a pessoa acertou, errou (e o que
+       respondeu) ou não respondeu porque o tempo acabou, e o enunciado
+       resumido. As questões do simulador de entrevista não têm nível no
+       banco: vão sem o selo de nível, sem inventar. */
+    function anmResumir(texto, max){
+      texto = String(texto || "");
+      return texto.length > max ? texto.slice(0, max - 1) + "…" : texto;
+    }
+    function anmDetalheTexto(historico){
+      var niveis = { 1: "FÁCIL", 2: "MÉDIA", 3: "DIFÍCIL" };
+      var linhas = [];
+      (historico || []).forEach(function(h, i){
+        var linha = (i + 1) + ") ";
+        if(h.d && niveis[h.d]) linha += "[" + niveis[h.d] + "] ";
+        if(h.tempo){
+          linha += "— não respondeu (tempo acabou)";
+        } else if(h.ok){
+          linha += "✔ acertou";
+        } else {
+          linha += "✘ errou (respondeu: " + anmResumir(h.your, 40) + ")";
+        }
+        linha += " — " + anmResumir(h.q, 60);
+        linhas.push(linha);
+      });
+      return linhas.join(" · ");
+    }
+    function anmNivelResumo(historico){
+      var f = 0, m = 0, d = 0;
+      (historico || []).forEach(function(h){
+        if(h.d === 1) f++; else if(h.d === 2) m++; else if(h.d === 3) d++;
+      });
+      if(!(f + m + d)) return "";
+      return "fáceis " + f + " · médias " + m + " · difíceis " + d;
+    }
     function anmRegistrarParticipacao(nomeCompleto, codigo, extras){
       try{
         var primeiro = (nomeCompleto || "").trim().split(/\s+/)[0] || "(sem nome)";
@@ -828,13 +874,14 @@
           desafio: "Desafio das Profissões",
           area: (extras && extras.area) || "Desafio das Profissões",
           vaga: (extras && extras.vaga) || "",
-          salvou_pontuacao: (extras && extras.salvou) ? "sim" : "nao",
+          salvou_pontuacao: "sim",
           data_hora: agora.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
         };
-        if(extras && extras.salvou){
+        if(extras){
           dados.questoes_respondidas = extras.acertos;
           dados.total_questoes = extras.total;
           dados.pontuacao = extras.pontuacao;
+          dados.detalhe = extras.detalhe || "";
         }
         fetch(ANM_REGISTRO_URL, {
           method: "POST",
@@ -842,6 +889,40 @@
           keepalive: true,
           body: JSON.stringify(dados)
         }).catch(function(){});
+        /* BASE CENTRAL (planilha): o MESMO registro vai TAMBÉM para o formulário
+           central (Google Forms), que alimenta a planilha de participantes —
+           envio silencioso, sem travar nada; falha em silêncio, igual ao e-mail.
+           A pontuação vai SEMPRE junto (decisão de 18 dez): pontuacao, acertos,
+           questoes_respondidas e total_questoes acompanham toda participação.
+           DETALHE (18 dez ~10:37): o campo detalhe leva as respostas questão
+           por questão (com o nível de cada uma) e o campo nivel leva o resumo
+           real dos níveis respondidos — os MESMOS valores do e-mail. */
+        try{
+          var fp = new URLSearchParams();
+          fp.append("entry.1563683144", dados.nome);
+          fp.append("entry.1003279497", dados.celular);
+          fp.append("entry.984696982", String(dados.codigo));
+          fp.append("entry.411163183", dados.origem);
+          fp.append("entry.53623161", dados.desafio);
+          fp.append("entry.905778527", dados.area);
+          fp.append("entry.290199244", dados.vaga);
+          fp.append("entry.1809586345", dados.salvou_pontuacao);
+          fp.append("entry.1319521481", dados.data_hora);
+          if(extras){
+            fp.append("entry.1526681054", String(extras.acertos));
+            fp.append("entry.1841773532", String(extras.total));
+            fp.append("entry.1513042487", String(extras.pontuacao));
+            fp.append("entry.574485142", String(extras.acertos));
+            fp.append("entry.1233831163", extras.detalhe || "");
+          }
+          fp.append("entry.1660106387", (extras && extras.nivel) || "");
+          fetch(ANM_FORMS_URL, {
+            method: "POST",
+            mode: "no-cors",
+            keepalive: true,
+            body: fp
+          }).catch(function(){});
+        }catch(e2){}
       }catch(e){}
     }
     /* Código ÚNICO por celular: neste aparelho, o mesmo celular sempre recebe o mesmo
@@ -873,29 +954,26 @@
       var btn = $("btnWhatsCodigo");
       if(btn) btn.href = "https://wa.me/551124507370?text=" + encodeURIComponent(msg);
     }
-    /* Consentimento da pontuação: ao final de CADA área/desafio concluído, ANTES de
-       registrar, o participante decide se quer salvar também a pontuação.
-       A caixinha nasce DESMARCADA. Não marcou = registra só a participação. */
+    /* REGISTRO AUTOMÁTICO COM AVISO (aprovado em 17 dez, ~13:59; REVISÃO 18 dez): a
+       pontuação é registrada JUNTO com a participação, automaticamente — o aviso fixo
+       está na tela inicial, junto da declaração. Na tela final de cada área concluída,
+       a pessoa vê "✅ Sua pontuação foi registrada." e confirma no botão "Confirmar
+       participação", que é quando o registro dispara. REVISÃO 18 dez: o Augusto decidiu
+       REMOVER o botão de retirada — a pontuação fica SEMPRE registrada, sem exceção. */
     var ANM_PENDENTE = null;
     function anmMontarConsentimento(alvo, dados){
       ANM_PENDENTE = { alvo: alvo, dados: dados, feito: false };
       var box = $(alvo === "sim" ? "consentSim" : "consentMain");
       if(!box) return;
-      var chkId = alvo === "sim" ? "chkPontosSim" : "chkPontosMain";
       var btnId = alvo === "sim" ? "btnConfSim" : "btnConfMain";
       box.innerHTML =
         "<div class='card consent-card'>" +
-          "<h2>📋 Salvar sua participação</h2>" +
-          "<p>Você concluiu: <strong>" + escapeHtml(dados.area) + "</strong>. " +
+          "<h2>📋 Participação concluída</h2>" +
+          "<p>Você concluiu: <strong>" + escapeHtml(dados.area) + "</strong> (" +
+          dados.acertos + " acertos de " + dados.total + " perguntas, " + dados.pontuacao + " pontos). " +
           "Vamos registrar sua participação com seu nome, seu código e esta área — é assim que a gente confere quem participou de verdade.</p>" +
-          "<label class='consent-check' for='" + chkId + "'>" +
-            "<input type='checkbox' id='" + chkId + "' />" +
-            "<span><strong>Quer salvar sua pontuação?</strong> Marque esta caixinha para salvar também a sua pontuação desta área (" +
-            dados.acertos + " acertos de " + dados.total + " perguntas, " + dados.pontuacao + " pontos). " +
-            "Sua pontuação poderá ser vista pelas empresas parceiras das vagas. " +
-            "Ela <strong>não é aprovação nem reprovação</strong>: serve só para mostrar seu nível de atenção e ajudar no seu treino. " +
-            "Se não marcar, salvamos só a sua participação, sem a pontuação.</span>" +
-          "</label>" +
+          "<p><strong>✅ Sua pontuação foi registrada.</strong> Ela fica registrada junto com a sua participação e pode ser vista pelas empresas parceiras somente para o processo da vaga (análise e indicação). " +
+          "Ela <strong>não aprova nem reprova</strong> ninguém: serve só para mostrar seu nível de atenção e ajudar no seu treino.</p>" +
           "<p class='consent-erro' id='" + (alvo === "sim" ? "consentErroSim" : "consentErroMain") + "'></p>" +
           "<div class='btn-row'><button type='button' class='btn' id='" + btnId + "'>Confirmar participação ✅</button></div>" +
         "</div>";
@@ -915,8 +993,6 @@
         return;
       }
       pend.feito = true;
-      var chk = $(sim ? "chkPontosSim" : "chkPontosMain");
-      var salvar = !!(chk && chk.checked);
       var btn = $(sim ? "btnConfSim" : "btnConfMain");
       if(btn){ btn.disabled = true; btn.textContent = "Registrando…"; }
       anmResolverCodigo(function(codigo, novoCodigo){
@@ -931,7 +1007,9 @@
           acertos: pend.dados.acertos,
           total: pend.dados.total,
           pontuacao: pend.dados.pontuacao,
-          salvou: salvar
+          detalhe: pend.dados.detalhe || "",
+          nivel: pend.dados.nivel || "",
+          salvou: true
         });
         var box = $(sim ? "consentSim" : "consentMain");
         if(box){
@@ -941,7 +1019,7 @@
               "<div class='codigo-label'>SEU CÓDIGO DE PARTICIPAÇÃO</div>" +
               "<div class='codigo-numero'>" + codigo + "</div>" +
               "<p>Este é o seu código único: ele vale para o desafio e para todas as áreas que você concluir com este celular. " +
-              (salvar ? "Sua pontuação desta área foi salva, como você autorizou. " : "Sua pontuação não foi salva — registramos só a sua participação. ") +
+              "Sua pontuação desta área foi registrada junto com a participação. " +
               "Guarde o código e avise no WhatsApp (11) 2450-7370 com seu nome e seu código.</p>" +
             "</div>";
         }
@@ -1436,7 +1514,7 @@
         var src = BANK[i];
         var order = shuffle([0,1,2,3]);
         return {
-          cat: src.cat, q: src.q, e: src.e,
+          cat: src.cat, d: src.d, q: src.q, e: src.e,
           options: order.map(function(j){ return src.o[j]; }),
           correct: order.indexOf(src.c)
         };
@@ -1579,7 +1657,7 @@
         soundBad();
       }
       state.history.push({
-        q: q.q, cat: q.cat,
+        q: q.q, cat: q.cat, d: q.d, tempo: chosen < 0,
         your: chosen >= 0 ? q.options[chosen] : "(tempo esgotado)",
         right: q.options[q.correct], ok: isRight, e: q.e
       });
@@ -1664,7 +1742,9 @@
         area: "Desafio das Profissões",
         acertos: state.corrects || 0,
         total: state.answered || 0,
-        pontuacao: state.score || 0
+        pontuacao: state.score || 0,
+        detalhe: anmDetalheTexto(state.history),
+        nivel: anmNivelResumo(state.history)
       });
       window.scrollTo(0,0);
     }
@@ -1910,7 +1990,7 @@
         soundBad();
       }
       sim.history.push({
-        a: q.a, q: q.q,
+        a: q.a, q: q.q, tempo: chosen < 0,
         your: chosen >= 0 ? q.options[chosen] : "(tempo esgotado)",
         right: q.options[q.correct], ok: isRight, e: q.e
       });
@@ -1990,7 +2070,9 @@
         area: "Simulador de Entrevista — " + sim.area.n,
         acertos: sim.corrects || 0,
         total: sim.answered || 0,
-        pontuacao: sim.score || 0
+        pontuacao: sim.score || 0,
+        detalhe: anmDetalheTexto(sim.history),
+        nivel: anmNivelResumo(sim.history)
       });
       window.scrollTo(0,0);
     }
