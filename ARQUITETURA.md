@@ -45,8 +45,10 @@ recrutadores e estado persistente entre aparelhos.
   às 18 do Space: login com usuário + senha (conferida no servidor, PBKDF2),
   identificação obrigatória com CNPJ validado no servidor, consulta com cruzamento,
   6 pastas, observação privada por usuário, reserva, convite (pasta entrevista),
-  contratação CLT/PJ com desfazer só de quem registrou, diálogo por usuário, admin
-  bloqueia/desbloqueia.
+  contratação CLT/PJ com trava (só quem registrou, ou o admin, altera/desfaz —
+  sobrescrever a de outro é recusado com 409), diálogo por usuário, admin
+  bloqueia/desbloqueia. Código de participante aceito é SÓ NUMÉRICO em toda
+  ação (400 para qualquer outra coisa) e na sincronização.
 - Endpoints `seedUsers`, `syncParticipants` e `listTombstones` protegidos pelo
   cabeçalho `x-panel-key` (valor = `PANEL_API_KEY`). A Muse roda o seed uma vez e a
   sincronização da base (Forms + planilha-mestre) sempre que houver novidade —
@@ -164,7 +166,13 @@ Todas sobem as funções de verdade (HTTP + KV em memória) com dados FICTÍCIOS
   gravados; exclusão simultânea à sync vence).
 - `test/teste-xss.mjs` — **7 PASS, 0 FAIL** (jsdom: payloads de script/img
   vindos "do Forms" aparecem como texto e nunca executam, nas duas páginas).
-- **Total: 116 PASS, 0 FAIL.**
+- `test/teste-codigo-numerico.mjs` — **32 PASS, 0 FAIL** (2ª revisão do
+  Jonathan: código do participante SÓ NUMÉRICO — sync ignora código falso,
+  400 em toda ação do painel e da área, front-end nunca transforma código
+  falso em botão/onclick; e a TRAVA DA CONTRATAÇÃO — outro recrutador não
+  sobrescreve (409 nomeando quem registrou) nem desfaz (403), o registrador
+  e o admin podem alterar).
+- **Total: 148 PASS, 0 FAIL.**
 O que NÃO foi testado (depende do passo do Jonathan): o deploy real na Vercel, a
 leitura/escrita no KV de produção e o envio real do código de confirmação por
 um provedor de SMS/WhatsApp.
