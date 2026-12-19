@@ -3,6 +3,9 @@
 //   1) seed dos 6 usuários (hashes PBKDF2 gerados na hora; senhas lidas do
 //      arquivo oficial, nunca impressas nem salvas em outro lugar);
 //   2) sincronização dos participantes: Google Forms (por cima) + planilha-mestre.
+//      A função do painel respeita as LÁPIDES de exclusão (tombstones): quem
+//      pediu exclusão na Área do Participante NUNCA volta nesta sincronização
+//      (a resposta traz skippedExcluidos com a contagem dos pulados).
 // Uso: node seed/sincronizar-base.mjs [urlBase]   (padrão: https://desafios.chancenavaga.com.br)
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -31,11 +34,15 @@ async function apiPost(action, body) {
 }
 
 // ---------- 1) seed de usuários ----------
+// Formato atual do arquivo (revisão de segurança 19 dez 2026):
+//   Rótulo | usuário: <id> | senha: <senha forte>
+// (As senhas antigas de 6 dígitos foram substituídas por usuário + senha forte,
+// com bloqueio após tentativas erradas no login — ver api/panel.js.)
 const senhasTxt = readFileSync('/home/hatch/workspace/your_files/painel-adm-modelo/senhas-acesso.txt', 'utf-8');
 const senhas = {};
 for (const linha of senhasTxt.split('\n')) {
-  const m = linha.trim().match(/^(.+?)\s+(\d{6})$/);
-  if (m) senhas[m[1]] = m[2];
+  const m = linha.trim().match(/^(.+?)\s*\|\s*usuário:\s*(\S+)\s*\|\s*senha:\s*(\S+)$/);
+  if (m) senhas[m[1]] = m[3];
 }
 const DEFS = [
   ['Danilo', 'danilo', 'recruiter'], ['Fernanda', 'fernanda', 'recruiter'],
