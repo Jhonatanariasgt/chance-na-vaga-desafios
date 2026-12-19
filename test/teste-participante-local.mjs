@@ -170,19 +170,19 @@ check('a palavra proibida NÃO aparece em nada da resposta', !/reprovad/i.test(J
 // --- prioridade de status: banco > espera; entrevista > banco; contratado > tudo
 await painel('toggleFolder', { token: tokDanilo, codigo: '7002', folder: 'banco' });
 r = await area('consultar', { token: tokDois, codigo: '7002' });
-check('banco de talentos vira o status', r.data.status && r.data.status.chave === 'banco', JSON.stringify(r.data.status));
+check('Banco de Oportunidades vira o status (rótulo novo, sem confundir com o VIP pago)', r.data.status && r.data.status.chave === 'banco' && r.data.status.rotulo === 'No Banco de Oportunidades', JSON.stringify(r.data.status));
 
 await painel('toggleFolder', { token: tokSueli, codigo: '7001', folder: 'entrevistados' });
 r = await area('consultar', { token: tokUm, codigo: '7001' });
 check('entrevistados vira Em espera (7001)', r.data.status && r.data.status.chave === 'espera', JSON.stringify(r.data.status));
 await painel('toggleFolder', { token: tokDanilo, codigo: '7001', folder: 'banco' });
 r = await area('consultar', { token: tokUm, codigo: '7001' });
-check('banco de talentos ganha de Em espera (7001)', r.data.status && r.data.status.chave === 'banco', JSON.stringify(r.data.status));
+check('Banco de Oportunidades ganha de Em espera (7001)', r.data.status && r.data.status.chave === 'banco', JSON.stringify(r.data.status));
 check('participações do 7001: 1 registro, 830 pontos, área Vendas', (r.data.participacoes || []).length === 1 && String(r.data.participacoes[0].pontuacao) === '830' && r.data.participacoes[0].area === 'Vendas', JSON.stringify(r.data.participacoes));
 
 await painel('toggleFolder', { token: tokSueli, codigo: '7002', folder: 'entrevista' });
 r = await area('consultar', { token: tokDois, codigo: '7002' });
-check('chamado para entrevista ganha do banco de talentos', r.data.status && r.data.status.chave === 'entrevista', JSON.stringify(r.data.status));
+check('chamado para entrevista ganha do Banco de Oportunidades', r.data.status && r.data.status.chave === 'entrevista', JSON.stringify(r.data.status));
 check('convite registrado: mensagem.recebida = true', r.data.mensagem && r.data.mensagem.recebida === true, JSON.stringify(r.data.mensagem));
 
 await painel('registerHiring', { token: tokSueli, codigo: '7002', regime: 'PJ', unidade: 'Pinheiros', equipe: 'Cobrança', setor: 'Negociador' });
