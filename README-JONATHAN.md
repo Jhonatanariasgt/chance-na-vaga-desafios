@@ -55,8 +55,17 @@ segunda revisão (detalhe item a item na descrição do PR e em `ARQUITETURA.md`
 6. Concorrência: estado em chaves por registro + trava curta por código;
    exclusão sempre vence (teste em `test/teste-concorrencia.mjs`).
 7. **Testes no PR**: a pasta `test/` está na branch com todas as baterias —
-   **116 verificações, 0 falhas** — agora autossuficientes, com dados fictícios
+   **148 verificações, 0 falhas** — agora autossuficientes, com dados fictícios
    (é só `node test/teste-*.mjs`; o de XSS usa o jsdom, se estiver disponível).
+8. **2ª revisão (19 dez, a última correção)**: o código do participante
+   passou a ser **só números** — o servidor recusa com 400 qualquer código
+   com letra/espaço/HTML em todas as ações do painel e da área, a
+   sincronização ignora registro com código falso, e o front-end nunca
+   transforma código falso em botão ("Ver cartão completo"). E a
+   **contratação ganhou a mesma trava da reserva**: outro recrutador não
+   sobrescreve (409 nomeando quem registrou) nem desfaz (403) — só quem
+   registrou, ou você/Augusto como admin, pode alterar. Bateria nova:
+   `test/teste-codigo-numerico.mjs` (32 verificações).
 
 Do seu lado, continua valendo: **merge deste PR + os passos 1–3 acima**. A
 atualização da **Política de Privacidade** fica com você, como combinado — não
