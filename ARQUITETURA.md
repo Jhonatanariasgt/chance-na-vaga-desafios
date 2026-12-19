@@ -42,25 +42,89 @@ recrutadores e estado persistente entre aparelhos.
 ## Desenho escolhido (opção 1)
 - `painel/index.html` — página única, sem segredos, mesma cara e regras do painel atual.
 - `api/panel.js` — função serverless única (Node, zero dependências), ações equivalentes
-  às 18 do Space: login só com a senha (conferida no servidor, PBKDF2), identificação
-  obrigatória com CNPJ validado no servidor, consulta com cruzamento, 6 pastas,
-  observação privada por usuário, reserva, convite (pasta entrevista), contratação
-  CLT/PJ com desfazer só de quem registrou, diálogo por usuário, admin bloqueia/desbloqueia.
-- Endpoints `seedUsers` e `syncParticipants` protegidos pelo cabeçalho `x-panel-key`
-  (valor = `PANEL_API_KEY`). A Muse roda o seed uma vez e a sincronização da base
-  (Forms + planilha-mestre) sempre que houver novidade — participante novo entra no
-  painel pela sincronização, não em tempo real (limite assumido e declarado).
+  às 18 do Space: login com usuário + senha (conferida no servidor, PBKDF2),
+  identificação obrigatória com CNPJ validado no servidor, consulta com cruzamento,
+  6 pastas, observação privada por usuário, reserva, convite (pasta entrevista),
+  contratação CLT/PJ com desfazer só de quem registrou, diálogo por usuário, admin
+  bloqueia/desbloqueia.
+- Endpoints `seedUsers`, `syncParticipants` e `listTombstones` protegidos pelo
+  cabeçalho `x-panel-key` (valor = `PANEL_API_KEY`). A Muse roda o seed uma vez e a
+  sincronização da base (Forms + planilha-mestre) sempre que houver novidade —
+  participante novo entra no painel pela sincronização, não em tempo real (limite
+  assumido e declarado).
 - Sessões: token aleatório no KV com validade de 12h. Senhas nunca no código, nunca
   na página, nunca no repo (varredura do pacote: 0 ocorrências).
 
+## Revisão de segurança (19 dez 2026 — pós-revisão do Jonathan)
+
+Os 7 pontos da revisão foram corrigidos NESTA branch, para a segunda revisão:
+
+1. **Login do painel** — não é mais só a senha de 6 dígitos: agora é **usuário +
+   senha forte** (senhas novas geradas por pessoa, guardadas fora do repo; no KV,
+   só o hash PBKDF2) e **bloqueio temporário após 5 tentativas erradas** (trava de
+   15 min por usuário+IP, contadores no KV; erro de login genérico, sem revelar se
+   falhou o usuário ou a senha). O seed passou a ATUALIZAR o hash em re-seed
+   (preservando identificação e bloqueio), para a troca de senhas valer na ativação.
+2. **Área do Participante** — digitar o celular **não mostra mais nada**. Antes de
+   consultar, recuperar o código ou excluir, a pessoa **confirma a posse do número**:
+   `solicitarConfirmacao` gera um código de 6 dígitos (só o HASH fica no KV,
+   validade de 10 min, máx. 3 tentativas, 1 pedido/min por celular) e
+   `confirmarCodigo` abre uma **sessão curta de 30 min** amarrada ao celular.
+   A recuperação de código passa pela MESMA confirmação. O envio do código sai
+   por um **provedor configurável**: webhook em `CONFIRM_WEBHOOK_URL` (com
+   `CONFIRM_WEBHOOK_TOKEN` opcional) que recebe `{celular, codigo}` e dispara o
+   SMS/WhatsApp. **Sem provedor configurado, o fluxo falha FECHADO** (HTTP 503 com
+   a explicação na tela) — o caminho antigo foi removido, não escondido.
+3. **XSS** — tudo que vem do Google Forms é tratado como **texto**: as duas páginas
+   já escapavam sistematicamente (`esc()` em toda interpolação de dado do
+   formulário) e agora há um teste dedicado (`test/teste-xss.mjs`, jsdom) que
+   injeta payloads de `<script>`/`<img onerror>` em nome, vaga, área e detalhe e
+   confere que nada executa e o conteúdo aparece como texto.
+4. **Exclusão definitiva** — `excluirMeusDados` grava **lápides (tombstones)**
+   `panel:tomb:<codigo>` e `panel:tombcel:<celular>` ANTES de apagar; a
+   sincronização consulta as lápides e **pula** o registro (`skippedExcluidos`),
+   e as leituras do painel também filtram. O **histórico (diálogo) do recrutador
+   não guarda mais o nome** do participante (só o código), e a exclusão limpa
+   qualquer menção ao código no histórico, nas pastas e nas notas de todos.
+5. **Código único, não sequencial** — nova função `api/codigo.js`: sorteia de uma
+   faixa ampla (padrão 100000–99999999, configurável) e garante a unicidade com
+   **SET NX** em `panel:code:<codigo>` (a sincronização registra todo código que
+   importa; o registro NUNCA é apagado, nem na exclusão — código de excluído não
+   é reutilizado). Limite de 30 emissões/hora por IP. A página
+   `desafios/profissoes.html` (incluída nesta branch para revisão) foi corrigida:
+   tenta o endpoint, cai para o contador antigo e, **se tudo falhar, pede para
+   tentar de novo — o sorteio local 5000–5999 foi REMOVIDO**. A mesma remoção foi
+   aplicada no build banco2 em prévia (fora desta branch, na pasta de prévias).
+6. **Concorrência** — o estado saiu dos blobs únicos (`panel:participants`,
+   `panel:cross`, `panel:users`, `panel:prefs`) para **chaves por registro**
+   (`panel:participant:<codigo>`, `panel:cross:<codigo>`, `panel:user:<id>`,
+   `panel:pref:<codigo>`) com índices em SET (`panel:participants:index`,
+   `panel:users:index`). Mutações no mesmo código passam por uma **trava curta**
+   (SET NX com expiração); a exclusão sempre vence porque a lápide é checada na
+   escrita (sync) e na leitura. Teste dedicado: `test/teste-concorrencia.mjs`.
+7. **Testes no PR** — a pasta `test/` entrou nesta branch com TODAS as baterias
+   (ver seção Testes). As baterias foram refeitas autossuficientes: usuários,
+   senhas e participantes **fictícios** (as antigas liam a senha real e dados
+   reais de fora do repo — não pertencem a um repositório público).
+
+O que NÃO mudou: o passo da Vercel continua sendo do Jonathan (merge + criar o
+KV + cadastrar `PANEL_API_KEY`), e a **Política de Privacidade** é atualizada por
+ele (combinado na revisão). Novo item opcional do lado dele, quando quiser ligar
+a confirmação por SMS/WhatsApp: cadastrar `CONFIRM_WEBHOOK_URL` (e, se o
+provedor pedir, `CONFIRM_WEBHOOK_TOKEN`) apontando para o serviço de envio —
+sem isso, a Área do Participante fica fechada por segurança (o painel não
+depende dela).
+
 ## Etapa 3 — Área do Participante (construída em 18 dez 2026, mesmo pacote)
 - `api/participante.js` — função irmã, lê o MESMO KV do painel. Ações:
-  `consultar` (código + celular batendo no mesmo registro; erro único e neutro),
-  `recuperarCodigo` (pelo celular cadastrado), `salvarAvisos` (só guarda a
-  preferência `avisos_celular`; o envio está DESLIGADO — a função não envia nada)
-  e `excluirMeusDados` (exige confirmação; apaga participações, histórico,
-  preferências e todos os rastros do código no cruzamento e nas pastas/notas
-  de todos os recrutadores).
+  `solicitarConfirmacao` e `confirmarCodigo` (confirmação de posse do celular,
+  ver item 2 da revisão de segurança), `consultar` (só com a sessão da
+  confirmação; código + celular da sessão batendo no mesmo registro; erro único
+  e neutro), `recuperarCodigo` (só com a sessão da confirmação), `salvarAvisos`
+  (só guarda a preferência `avisos_celular`; o envio de AVISOS está DESLIGADO —
+  a função não envia aviso nenhum; o único envio possível é o código de
+  confirmação, pelo provedor configurado) e `excluirMeusDados` (só com a sessão
+  da confirmação; exclusão DEFINITIVA com lápides — ver item 4 da revisão).
 - Status suave calculado das pastas de todos os recrutadores + contratação,
   prioridade Contratado > Entrevista > Banco de talentos > Em espera > Em análise.
   A pasta negativa interna é ignorada de propósito: a palavra nunca aparece em
@@ -68,30 +132,39 @@ recrutadores e estado persistente entre aparelhos.
   fantasia + data/hora (adendo 6.1 da spec). SOMENTE LEITURA: nenhum canal de
   mensagem do candidato para a empresa (adendo 7.1).
 - `participante/index.html` — página própria no mesmo visual do painel (clara,
-  botões grandes): consulta, recuperação de código, andamento completo, opt-in
-  de avisos com o texto honesto da spec e "Excluir meus dados" pequenininho com
-  confirmação em duas etapas.
+  botões grandes): fluxo em 3 passos (celular → código de confirmação → código
+  de participação), recuperação de código após a confirmação, andamento
+  completo, opt-in de avisos com o texto honesto da spec e "Excluir meus dados"
+  pequenininho com confirmação em duas etapas.
 - `participante/bloco-desafio.html` — a linha discreta de entrada para a página
   do desafio (ao lado do campo do celular): "Já participou e tem seu código?
   👉 Acompanhe seu andamento", apontando para `/participante/`.
 - Para o histórico de participações (spec 2.5), o `syncParticipants` do
-  `panel.js` passou a manter também a chave `panel:participations`
+  `panel.js` mantém a chave `panel:participations:<codigo>`
   (lista por código, sem duplicar em re-sincronizações).
-- **Testes:** `test/teste-participante-local.mjs` roda painel + área no mesmo
-  servidor/KV em memória com os dados reais 5113 e 5056: **31 PASS, 0 FAIL**
-  (acesso certo/errado com erro neutro idêntico, prioridade completa de status,
-  palavra proibida ausente, visualizado-por completo, avisos sem envio,
-  exclusão apagando tudo sem tocar no outro participante). A bateria do painel
-  foi re-executada após as mudanças no `panel.js`: **30 PASS, 0 FAIL**.
 - Para entrar no ar falta o MESMO passo externo do painel (KV + `PANEL_API_KEY`
-  na Vercel, ver README-JONATHAN.md) e a subida de `api/participante.js` +
-  `participante/` junto com o restante do pacote. Nada foi subido ao repo.
+  na Vercel, ver README-JONATHAN.md). Nada foi mergeado: tudo segue nesta branch.
 
-## Testes (local, 18 dez 2026)
-`test/teste-local.mjs` sobe a função de verdade (HTTP + KV em memória) e roda 30
-verificações com os dados reais 5113 (Forms) e 5056 (planilha-mestre): **30 PASS, 0 FAIL**
-— inclui senha errada recusada, CNPJ inválido recusado, cruzamento entre sessões
-diferentes, observação privada invisível para outro recrutador, contratação com
-campo faltando recusada e desfazer só de quem registrou, bloqueio/desbloqueio pelo admin.
-O que NÃO foi testado (depende do passo do Jonathan): o deploy real na Vercel e a
-leitura/escrita no KV de produção.
+## Testes (local, 19 dez 2026 — baterias completas nesta branch, pasta `test/`)
+Todas sobem as funções de verdade (HTTP + KV em memória) com dados FICTÍCIOS:
+- `test/teste-local.mjs` — painel: **43 PASS, 0 FAIL** (login usuário+senha,
+  CNPJ, cruzamento, pastas por usuário, contratação, admin, trava da reserva).
+- `test/teste-participante-local.mjs` — área: **36 PASS, 0 FAIL** (fluxo real de
+  confirmação com provedor falso capturando o código; sem confirmação nada abre;
+  erro neutro idêntico; prioridade completa de status; palavra proibida ausente;
+  avisos sem envio; exclusão apagando tudo sem tocar no outro participante).
+- `test/teste-seguranca.mjs` — **13 PASS, 0 FAIL** (login sem usuário recusado,
+  erro genérico, trava após tentativas — nem a senha certa entra —, trava por
+  usuário, destrava após o prazo; área sem provedor falha FECHADO).
+- `test/teste-tombstone-codigo.mjs` — **11 PASS, 0 FAIL** (histórico sem nome;
+  sync não ressuscita excluído; lápide listável; endpoint de código emite sem
+  repetir, nunca devolve o código do excluído e recusa ao esgotar a faixa).
+- `test/teste-concorrencia.mjs` — **6 PASS, 0 FAIL** (syncs simultâneas sem
+  perda; reserva simultânea = um 200 e um 409; contratação+convite simultâneos
+  gravados; exclusão simultânea à sync vence).
+- `test/teste-xss.mjs` — **7 PASS, 0 FAIL** (jsdom: payloads de script/img
+  vindos "do Forms" aparecem como texto e nunca executam, nas duas páginas).
+- **Total: 116 PASS, 0 FAIL.**
+O que NÃO foi testado (depende do passo do Jonathan): o deploy real na Vercel, a
+leitura/escrita no KV de produção e o envio real do código de confirmação por
+um provedor de SMS/WhatsApp.
