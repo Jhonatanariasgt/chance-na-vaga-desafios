@@ -792,19 +792,35 @@
     anmPing('https://abacus.jasoncameron.dev/hit/anm-desafios-la/profissoes-visitas');
     anmPing('https://abacus.jasoncameron.dev/hit/anm-desafios-la/profissoes-visitas-' + ANM_ORIGEM);
 
-    /* Código de participação: sequencial, gerado pelo contador de rodadas (nunca repete).
-       CÓDIGO = 5000 + (value - 1). Se a chamada ao contador falhar, reserva aleatória 5000–5999. */
+    /* Código de participação ÚNICO e NÃO sequencial (revisão de segurança, 19 dez):
+       1ª opção — quem emite é o SERVIDOR (api/codigo.js): ele sorteia um número de
+       uma faixa ampla e garante no banco que o código nunca se repete e nunca é
+       reutilizado (nem o de quem excluiu os próprios dados).
+       2ª opção — o contador de rodadas de sempre: CÓDIGO = 5000 + (value - 1).
+       Se TUDO falhar, a promessa REJEITA e a tela pede para tentar de novo:
+       sorteio de código no navegador NUNCA MAIS (o sorteio antigo, de 5000 a
+       5999, podia entregar o código de outra pessoa). */
     function anmGerarCodigo(){
       anmPing('https://abacus.jasoncameron.dev/hit/anm-desafios-la/profissoes-rodadas-' + ANM_ORIGEM);
-      return fetch('https://abacus.jasoncameron.dev/hit/anm-desafios-la/profissoes-rodadas')
-        .then(function(r){ return r.json(); })
+      return fetch('/api/codigo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'emitir' })
+        })
+        .then(function(r){ if(!r.ok) throw new Error('endpoint indisponível'); return r.json(); })
         .then(function(d){
-          var v = parseInt(d && d.value, 10);
-          if(!isFinite(v)) throw new Error('sem valor');
-          return 5000 + (v - 1);
+          var c = parseInt(d && d.codigo, 10);
+          if(!isFinite(c)) throw new Error('sem código');
+          return c;
         })
         .catch(function(){
-          return 5000 + Math.floor(Math.random() * 1000);
+          return fetch('https://abacus.jasoncameron.dev/hit/anm-desafios-la/profissoes-rodadas')
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+              var v = parseInt(d && d.value, 10);
+              if(!isFinite(v)) throw new Error('sem valor');
+              return 5000 + (v - 1);
+            });
         });
     }
     function anmCelularDigitos(){
@@ -928,7 +944,7 @@
     /* Código ÚNICO por celular: neste aparelho, o mesmo celular sempre recebe o mesmo
        código (memória local) — vale para o desafio e para todas as áreas do simulador.
        Celular novo = código novo, gerado uma única vez. */
-    function anmResolverCodigo(cb){
+    function anmResolverCodigo(cb, errCb){
       var chave = "anm_participante_" + anmCelularDigitos();
       try{
         var salvo = window.localStorage.getItem(chave);
@@ -940,6 +956,8 @@
       anmGerarCodigo().then(function(codigo){
         try{ window.localStorage.setItem(chave, String(codigo)); }catch(e){}
         cb(codigo, true);
+      }).catch(function(){
+        if(errCb) errCb();
       });
     }
     function anmMostrarCodigo(codigo){
@@ -1024,6 +1042,13 @@
             "</div>";
         }
         if(!sim) anmMostrarCodigo(codigo);
+      }, function(){
+        /* Sem código (servidor de códigos e contador fora do ar): NÃO registra
+           nada e NÃO inventa código — pede para tentar de novo. */
+        pend.feito = false;
+        var btn2 = $(sim ? "btnConfSim" : "btnConfMain");
+        if(btn2){ btn2.disabled = false; btn2.textContent = "Tentar de novo ✅"; }
+        if(erroEl) erroEl.textContent = "Não consegui gerar o seu código agora. Confira sua conexão e toque em \"Tentar de novo\" — a sua participação ainda não foi registrada.";
       });
     }
 
