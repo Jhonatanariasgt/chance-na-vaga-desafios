@@ -128,7 +128,7 @@ depende dela).
   confirmação, pelo provedor configurado) e `excluirMeusDados` (só com a sessão
   da confirmação; exclusão DEFINITIVA com lápides — ver item 4 da revisão).
 - Status suave calculado das pastas de todos os recrutadores + contratação,
-  prioridade Contratado > Entrevista > Banco de talentos > Em espera > Em análise.
+  prioridade Contratado > Entrevista > Banco de Oportunidades > Em espera > Em análise.
   A pasta negativa interna é ignorada de propósito: a palavra nunca aparece em
   nenhuma resposta da área. Visualizações mostram 1º nome do recrutador + nome
   fantasia + data/hora (adendo 6.1 da spec). SOMENTE LEITURA: nenhum canal de
@@ -166,13 +166,14 @@ Todas sobem as funções de verdade (HTTP + KV em memória) com dados FICTÍCIOS
   gravados; exclusão simultânea à sync vence).
 - `test/teste-xss.mjs` — **7 PASS, 0 FAIL** (jsdom: payloads de script/img
   vindos "do Forms" aparecem como texto e nunca executam, nas duas páginas).
-- `test/teste-codigo-numerico.mjs` — **32 PASS, 0 FAIL** (2ª revisão do
+- `test/teste-codigo-numerico.mjs` — **33 PASS, 0 FAIL** (2ª revisão do
   Jonathan: código do participante SÓ NUMÉRICO — sync ignora código falso,
   400 em toda ação do painel e da área, front-end nunca transforma código
-  falso em botão/onclick; e a TRAVA DA CONTRATAÇÃO — outro recrutador não
+  falso em botão/onclick; a TRAVA DA CONTRATAÇÃO — outro recrutador não
   sobrescreve (409 nomeando quem registrou) nem desfaz (403), o registrador
-  e o admin podem alterar).
-- **Total: 148 PASS, 0 FAIL.**
+  e o admin podem alterar; e o rótulo da pasta de guarda conferido como
+  "Banco de Oportunidades").
+- **Total: 149 PASS, 0 FAIL.**
 O que NÃO foi testado (depende do passo do Jonathan): o deploy real na Vercel, a
 leitura/escrita no KV de produção e o envio real do código de confirmação por
 um provedor de SMS/WhatsApp.
