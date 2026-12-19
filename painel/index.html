@@ -264,7 +264,7 @@ async function consultar() {
 
     const pastasBtns = ['consultados','aprovados','reprovados','entrevista','entrevistados','banco'].map((f) => {
       const dentro = r.myFolders.includes(f);
-      const rotulos = {consultados:'Consultados',aprovados:'Aprovados',reprovados:'Reprovados',entrevista:'Chamar para entrevista',entrevistados:'Entrevistados',banco:'Banco de talentos'};
+      const rotulos = {consultados:'Consultados',aprovados:'Aprovados',reprovados:'Reprovados',entrevista:'Chamar para entrevista',entrevistados:'Entrevistados',banco:'Banco de Oportunidades'};
       return `<button class="${dentro ? 'dourado' : 'cinza'}" onclick="alternarPasta('${f}')">${dentro ? '✓ ' : ''}${rotulos[f]}</button>`;
     }).join(' ');
 
