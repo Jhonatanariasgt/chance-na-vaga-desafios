@@ -59,9 +59,11 @@
   <!-- LOGIN -->
   <section id="tela-login" class="cartao">
     <h2>Entrar no painel</h2>
-    <p class="muted">Digite a sua senha de 6 dígitos (a mesma de sempre). A senha é conferida no servidor — ela não fica nesta página.</p>
-    <label for="senha">Senha de 6 dígitos</label>
-    <input id="senha" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••••" />
+    <p class="muted">Digite o seu <strong>usuário</strong> e a sua <strong>senha forte</strong> (os novos, que o Augusto passou). Usuário e senha são conferidos no servidor — nada fica guardado nesta página. Depois de 5 tentativas erradas, o acesso trava por 15 minutos.</p>
+    <label for="usuario">Usuário</label>
+    <input id="usuario" autocomplete="username" autocapitalize="none" placeholder="Ex.: danilo" />
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha forte" />
     <div id="login-erro"></div>
     <p style="margin-top:14px"><button id="btn-entrar" class="dourado" style="width:100%">Entrar</button></p>
   </section>
@@ -173,7 +175,7 @@ async function entrar() {
   erro($('login-erro'), '');
   const btn = $('btn-entrar'); btn.disabled = true;
   try {
-    const r = await api('login', { password: $('senha').value.trim() });
+    const r = await api('login', { username: $('usuario').value.trim(), password: $('senha').value });
     token = r.token; sessionStorage.setItem('painel_token', token);
     eu = r;
     if (r.needsIdentification) { mostrarTela('tela-ident'); }
