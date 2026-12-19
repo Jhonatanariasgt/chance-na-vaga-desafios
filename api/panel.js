@@ -20,6 +20,17 @@
 //    nunca o nome.
 // 5) Todo código emitido/sincronizado é registrado em panel:code:<codigo>
 //    (SET NX) — código de excluído nunca é reutilizado.
+// 6) Código do participante é SÓ NÚMEROS (2ª revisão do Jonathan, 19 dez
+//    2026): o código nasce no Google Forms, que é público, e o servidor
+//    aceitava qualquer texto como código — um código falso/malicioso ainda
+//    conseguia rodar script no botão "Ver cartão completo" na sessão do
+//    recrutador. Agora código não numérico é rejeitado na porta (400) em
+//    TODA ação que recebe código, ignorado na sincronização e nunca
+//    renderizado (o front-end também valida antes de enviar/exibir).
+// 7) TRAVA DA CONTRATAÇÃO (2ª revisão do Jonathan): contratação registrada
+//    por um recrutador NÃO pode ser sobrescrita nem desfeita por outro —
+//    só quem registrou, ou o admin (Augusto), pode alterar (recusa 409
+//    nomeando quem registrou, no mesmo padrão da trava da reserva).
 
 const crypto = require('crypto');
 
@@ -190,6 +201,15 @@ function soDigitos(v) {
   if (n.length > 11 && n.startsWith('55')) n = n.slice(2);
   return n;
 }
+// Código do participante: SÓ dígitos, do primeiro ao último caractere.
+// Devolve o código limpo, ou null se tiver qualquer outra coisa (letra,
+// espaço, aspas, HTML...). Quem chama rejeita null com 400 — código falso
+// nunca vira chave de KV, nunca entra em log renderizável, nunca é exibido.
+function codigoNumerico(codigo) {
+  const c = String(codigo == null ? '' : codigo).trim();
+  return /^\d+$/.test(c) ? c : null;
+}
+const ERRO_CODIGO = 'Código inválido: o código do participante é formado só por números.';
 function publicIdent(user) {
   if (!user || !user.ident) return null;
   return { nome: user.ident.nome, nomeFantasia: user.ident.nomeFantasia };
@@ -310,11 +330,15 @@ module.exports = async (req, res) => {
       }
 
       // syncParticipants — respeita as lápides: excluído NUNCA volta.
+      // Código não numérico vindo do Forms é IGNORADO (contado à parte):
+      // a base é pública e texto livre ali é vetor de injeção no painel.
       let up = 0;
       let skipped = 0;
+      let invalidos = 0;
       for (const r of body.records || []) {
-        const codigo = String(r.codigo || '').trim();
-        if (!codigo) continue;
+        const bruto = String(r.codigo || '').trim();
+        const codigo = codigoNumerico(bruto);
+        if (!codigo) { if (bruto) invalidos++; continue; }
         if (await isTombstoned(codigo, r.celular)) { skipped++; continue; }
         await withLock(`sync:${codigo}`, async () => {
           if (await isTombstoned(codigo, r.celular)) { skipped++; return; }
@@ -341,7 +365,7 @@ module.exports = async (req, res) => {
         });
       }
       const total = (await kvCmd(['SMEMBERS', 'panel:participants:index'])).length;
-      return send(200, { ok: true, upserted: up, skippedExcluidos: skipped, total });
+      return send(200, { ok: true, upserted: up, skippedExcluidos: skipped, rejeitadosCodigoInvalido: invalidos, total });
     }
 
     // --- login: USUÁRIO + SENHA FORTE, com bloqueio após tentativas erradas
@@ -431,6 +455,16 @@ module.exports = async (req, res) => {
     // --- daqui para baixo, exige identificação salva
     if (!user.ident) return send(403, { error: 'Falta salvar sua identificação.', needsIdentification: true });
 
+    // --- TODA ação que recebe código de participante exige código SÓ
+    // NUMÉRICO: a recusa (400) acontece aqui, antes de qualquer leitura ou
+    // escrita, para nenhuma ação precisar repetir a checagem.
+    const ACOES_COM_CODIGO = ['lookupParticipant', 'toggleFolder', 'saveNote', 'setReservation', 'registerHiring', 'removeHiring'];
+    let codigoAcao = null;
+    if (ACOES_COM_CODIGO.includes(action)) {
+      codigoAcao = codigoNumerico(body.codigo);
+      if (!codigoAcao) return send(400, { error: ERRO_CODIGO });
+    }
+
     switch (action) {
       case 'listParticipants': {
         const codigos = await kvCmd(['SMEMBERS', 'panel:participants:index']);
@@ -448,7 +482,7 @@ module.exports = async (req, res) => {
         });
       }
       case 'lookupParticipant': {
-        const codigo = String(body.codigo || '').trim();
+        const codigo = codigoAcao;
         if (await isTombstoned(codigo)) return send(404, { error: 'Nenhum participante com esse código.' });
         const p = await getParticipant(codigo);
         if (!p) return send(404, { error: 'Nenhum participante com esse código.' });
@@ -496,7 +530,7 @@ module.exports = async (req, res) => {
         });
       }
       case 'toggleFolder': {
-        const codigo = String(body.codigo || '').trim();
+        const codigo = codigoAcao;
         const folder = String(body.folder || '');
         if (!FOLDERS.includes(folder)) return send(400, { error: 'Pasta inválida.' });
         if (await isTombstoned(codigo)) return send(404, { error: 'Participante não encontrado.' });
@@ -539,7 +573,7 @@ module.exports = async (req, res) => {
         return send(200, { ok: true, folders: out, labels: FOLDER_LABELS });
       }
       case 'saveNote': {
-        const codigo = String(body.codigo || '').trim();
+        const codigo = codigoAcao;
         const st = await loadState();
         st.notes[codigo] = String(body.texto || '').slice(0, 1000);
         await logActivity(st, `Salvou observação privada no código ${codigo}.`);
@@ -547,7 +581,7 @@ module.exports = async (req, res) => {
         return send(200, { ok: true });
       }
       case 'setReservation': {
-        const codigo = String(body.codigo || '').trim();
+        const codigo = codigoAcao;
         if (await isTombstoned(codigo)) return send(404, { error: 'Participante não encontrado.' });
         const p = await getParticipant(codigo);
         if (!p) return send(404, { error: 'Participante não encontrado.' });
@@ -592,7 +626,7 @@ module.exports = async (req, res) => {
         return send(200, { ok: true });
       }
       case 'registerHiring': {
-        const codigo = String(body.codigo || '').trim();
+        const codigo = codigoAcao;
         const hiring = {
           regime: String(body.regime || '').trim(),
           unidade: String(body.unidade || '').trim(),
@@ -602,27 +636,42 @@ module.exports = async (req, res) => {
         if (!['CLT', 'PJ'].includes(hiring.regime) || !hiring.unidade || !hiring.equipe || !hiring.setor) {
           return send(400, { error: 'Preencha regime (CLT ou PJ), unidade, equipe e setor/cargo.' });
         }
+        // Checagem e escrita dentro da trava do código (mesmo padrão da
+        // reserva): duas contratações simultâneas não se atropelam.
         const gravado = await withLock(`cross:${codigo}`, async () => {
           const cross = await getCross(codigo);
+          const atual = cross.hiring || null;
+          // TRAVA DA CONTRATAÇÃO: já registrada por OUTRO recrutador, não
+          // pode ser sobrescrita — recusa 409 nomeando quem registrou.
+          // Só o próprio registrador, ou o admin (Augusto), pode alterar.
+          if (atual && atual.userId !== user.id && user.role !== 'admin') {
+            const dono = await getUser(atual.userId);
+            const donoNome = atual.nome || (dono && dono.ident ? firstName(dono.ident.nome) : (dono ? dono.label : ''));
+            const donoFantasia = atual.nomeFantasia || (dono && dono.ident ? dono.ident.nomeFantasia : '');
+            const donoRotulo = donoFantasia ? `${donoNome} · ${donoFantasia}` : donoNome;
+            return { recusado: `Contratação já registrada por ${donoRotulo}. Só quem registrou (ou o Augusto, admin) pode alterar.` };
+          }
           cross.hiring = {
             ...hiring, userId: user.id, nome: firstName(user.ident.nome),
             nomeFantasia: user.ident.nomeFantasia, ts: now(),
           };
           await saveCross(codigo, cross);
-          return cross.hiring;
+          return { hiring: cross.hiring };
         });
+        if (gravado.recusado) return send(409, { error: gravado.recusado });
         const st = await loadState();
         await logActivity(st, `Registrou contratação do código ${codigo} (${hiring.regime}).`);
         await saveState(st);
-        return send(200, { ok: true, hiring: gravado });
+        return send(200, { ok: true, hiring: gravado.hiring });
       }
       case 'removeHiring': {
-        const codigo = String(body.codigo || '').trim();
+        const codigo = codigoAcao;
         const resultado = await withLock(`cross:${codigo}`, async () => {
           const cross = await getCross(codigo);
           const h = cross.hiring;
           if (!h) return { status: 404, error: 'Não há contratação registrada para esse código.' };
-          if (h.userId !== user.id) return { status: 403, error: 'Só quem registrou a contratação pode desfazer.' };
+          // Desfazer segue a mesma trava: só quem registrou, ou o admin.
+          if (h.userId !== user.id && user.role !== 'admin') return { status: 403, error: 'Só quem registrou a contratação (ou o Augusto, admin) pode desfazer.' };
           cross.hiring = null;
           await saveCross(codigo, cross);
           return { status: 200 };
@@ -674,3 +723,5 @@ module.exports = async (req, res) => {
 // Exposto só para os testes locais (não usado pela Vercel).
 module.exports.hashPassword = hashPassword;
 module.exports.cnpjValido = cnpjValido;
+module.exports.codigoNumerico = codigoNumerico;
+module.exports.ERRO_CODIGO = ERRO_CODIGO;
