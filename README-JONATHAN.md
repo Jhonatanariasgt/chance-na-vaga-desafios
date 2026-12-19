@@ -55,7 +55,7 @@ segunda revisão (detalhe item a item na descrição do PR e em `ARQUITETURA.md`
 6. Concorrência: estado em chaves por registro + trava curta por código;
    exclusão sempre vence (teste em `test/teste-concorrencia.mjs`).
 7. **Testes no PR**: a pasta `test/` está na branch com todas as baterias —
-   **148 verificações, 0 falhas** — agora autossuficientes, com dados fictícios
+   **149 verificações, 0 falhas** — agora autossuficientes, com dados fictícios
    (é só `node test/teste-*.mjs`; o de XSS usa o jsdom, se estiver disponível).
 8. **2ª revisão (19 dez, a última correção)**: o código do participante
    passou a ser **só números** — o servidor recusa com 400 qualquer código
@@ -65,7 +65,11 @@ segunda revisão (detalhe item a item na descrição do PR e em `ARQUITETURA.md`
    **contratação ganhou a mesma trava da reserva**: outro recrutador não
    sobrescreve (409 nomeando quem registrou) nem desfaz (403) — só quem
    registrou, ou você/Augusto como admin, pode alterar. Bateria nova:
-   `test/teste-codigo-numerico.mjs` (32 verificações).
+   `test/teste-codigo-numerico.mjs` (33 verificações). Na mesma leva, a
+   pasta de guarda do painel foi renomeada de "Banco de Talentos" para
+   **"Banco de Oportunidades"** (pedido do Augusto, para não confundir com
+   o Banco de Talentos VIP, produto pago do site principal — esse mantém o
+   nome dele; a chave interna da pasta não mudou).
 
 Do seu lado, continua valendo: **merge deste PR + os passos 1–3 acima**. A
 atualização da **Política de Privacidade** fica com você, como combinado — não
