@@ -26,6 +26,42 @@ uns 5 minutos, e não precisa digitar nenhuma senha de usuário:
 Pronto. Depois disso a Muse ativa (seed + sincronização), testa de ponta a ponta e o
 painel fica no ar em **https://desafios.chancenavaga.com.br/painel/**.
 
+## Rodada de correções da sua revisão (19 dez 2026)
+
+Os 7 pontos que você levantou foram corrigidos **nesta mesma branch/PR**, para a sua
+segunda revisão (detalhe item a item na descrição do PR e em `ARQUITETURA.md`):
+
+1. Login agora é **usuário + senha forte**, com **bloqueio de 15 min após 5
+   tentativas erradas**. As senhas antigas de 6 dígitos foram substituídas — o
+   Augusto passa os usuários/senhas novos direto aos recrutadores; **nada disso
+   está no repositório** (no KV, só hash PBKDF2).
+2. A Área do Participante agora **confirma a posse do celular** (código de 6
+   dígitos enviado ao número, hash no KV, 10 min, 3 tentativas, sessão de
+   30 min) antes de mostrar, recuperar código ou excluir qualquer coisa.
+   O envio sai por um provedor configurável — **variável nova, opcional**:
+   `CONFIRM_WEBHOOK_URL` (e `CONFIRM_WEBHOOK_TOKEN`, se o provedor pedir),
+   apontando para o serviço de SMS/WhatsApp que for escolhido. **Sem essa
+   variável, a área fica fechada por segurança** (a tela explica que a
+   confirmação está sendo ativada). O painel não depende dela.
+3. XSS: tudo que vem do Forms é renderizado como texto, com teste de injeção
+   em `test/teste-xss.mjs`.
+4. Exclusão virou **definitiva**: lápides (tombstones) que a sincronização
+   respeita para sempre; o histórico do recrutador não guarda mais nome.
+5. Código de participação **não sequencial e único garantido**: novo endpoint
+   `api/codigo.js` (SET NX no KV; código de excluído nunca é reutilizado).
+   A página `desafios/profissoes.html` corrigida entrou nesta branch: ela usa o
+   endpoint, cai para o contador antigo e **nunca mais sorteia código** no
+   navegador.
+6. Concorrência: estado em chaves por registro + trava curta por código;
+   exclusão sempre vence (teste em `test/teste-concorrencia.mjs`).
+7. **Testes no PR**: a pasta `test/` está na branch com todas as baterias —
+   **116 verificações, 0 falhas** — agora autossuficientes, com dados fictícios
+   (é só `node test/teste-*.mjs`; o de XSS usa o jsdom, se estiver disponível).
+
+Do seu lado, continua valendo: **merge deste PR + os passos 1–3 acima**. A
+atualização da **Política de Privacidade** fica com você, como combinado — não
+mexemos nela.
+
 Observações:
 - Nada de segredo vai para o repositório: senhas dos recrutadores ficam só como hash
   PBKDF2 dentro do KV; a página pública não contém senha nenhuma.
