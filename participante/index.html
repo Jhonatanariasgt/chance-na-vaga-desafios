@@ -203,6 +203,9 @@
   $('btn-consultar').addEventListener('click', async () => {
     erro($('erro-consulta'), '');
     const codigo = $('codigo').value.trim();
+    // O código de participação é SÓ NÚMEROS (o servidor confere de novo e
+    // recusa qualquer outra coisa com 400).
+    if (!/^\d+$/.test(codigo)) { erro($('erro-consulta'), 'Código inválido: o código do participante é formado só por números.'); return; }
     const btn = $('btn-consultar');
     btn.disabled = true;
     try {
