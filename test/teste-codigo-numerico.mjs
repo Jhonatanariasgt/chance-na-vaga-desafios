@@ -154,6 +154,13 @@ check('TRAVA-CT: livre de novo, Danilo registra outra vez', r.status === 200, `s
 r = await painel('registerHiring', { token: tokAdmin, codigo: '9001', regime: 'PJ', unidade: 'Matriz', equipe: 'Gestão', setor: 'Coordenador' });
 check('TRAVA-CT: o admin (Augusto) também pode ALTERAR a contratação', r.status === 200 && r.data.hiring.userId === 'augusto', `status=${r.status} ${JSON.stringify(r.data)}`);
 
+// ---------- 4B) renomeação: a pasta de guarda é "Banco de Oportunidades" ----------
+// (Pedido do Augusto: nada de "Banco de Talentos" nas pastinhas — esse nome
+// é do produto PAGO "Banco de Talentos VIP" do site principal.)
+r = await painel('listMyFolders', { token: tokDanilo });
+check('a pasta de guarda se chama "Banco de Oportunidades" (não "Banco de Talentos")',
+  r.data.labels && r.data.labels.banco === 'Banco de Oportunidades', JSON.stringify(r.data.labels));
+
 // ---------- 5) front-end: código falso nunca vira botão/onclick ----------
 {
   let JSDOM;
