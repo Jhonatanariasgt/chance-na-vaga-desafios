@@ -30,6 +30,11 @@
 //   justamente para o código NUNCA ser reutilizado por outra pessoa.
 // - O opt-in de avisos só GUARDA a preferência. O envio de avisos continua
 //   DESLIGADO: nada é enviado a ninguém por esta função.
+// - Código do participante é SÓ NÚMEROS (2ª revisão do Jonathan, 19 dez
+//   2026): o código nasce no Google Forms, que é público, e texto livre como
+//   código era vetor de injeção na sessão do recrutador. Aqui, código com
+//   qualquer caractere que não seja dígito é rejeitado com 400 ANTES da
+//   consulta — nunca é buscado, exibido nem usado para excluir.
 // Nenhuma senha ou segredo vive neste código.
 
 const crypto = require('crypto');
@@ -135,6 +140,12 @@ function soDigitos(v) {
   if (n.length > 11 && n.startsWith('55')) n = n.slice(2);
   return n;
 }
+// Código do participante: SÓ dígitos (mesma regra do api/panel.js).
+function codigoNumerico(codigo) {
+  const c = String(codigo == null ? '' : codigo).trim();
+  return /^\d+$/.test(c) ? c : null;
+}
+const ERRO_CODIGO = 'Código inválido: o código do participante é formado só por números.';
 function celularBate(registro, celularDigitado) {
   const a = soDigitos(registro);
   const b = soDigitos(celularDigitado);
@@ -360,7 +371,13 @@ module.exports = async (req, res) => {
     }
 
     // --- consulta/exclusão: código + celular da SESSÃO no mesmo registro
-    const codigo = String(body.codigo || '').trim();
+    // Código com qualquer caractere que não seja número é recusado com 400
+    // (erro de formato, público e inofensivo) — distinto do erro neutro,
+    // que continua igual para código numérico inexistente ou de outro
+    // celular, sem revelar qual dos dois falhou.
+    const codigoBruto = String(body.codigo || '').trim();
+    const codigo = codigoNumerico(codigoBruto);
+    if (codigoBruto && !codigo) return send(400, { error: ERRO_CODIGO });
     const p = codigo ? await getParticipant(codigo) : null;
     if (!p || !celularBate(p.celular, celSessao)) {
       return send(404, { error: ERRO_NEUTRO });
@@ -427,3 +444,5 @@ module.exports = async (req, res) => {
 
 module.exports.ERRO_NEUTRO = ERRO_NEUTRO;
 module.exports.ERRO_SESSAO = ERRO_SESSAO;
+module.exports.ERRO_CODIGO = ERRO_CODIGO;
+module.exports.codigoNumerico = codigoNumerico;
