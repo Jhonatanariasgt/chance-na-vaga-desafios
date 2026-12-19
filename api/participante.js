@@ -195,7 +195,7 @@ async function statusDoParticipante(codigo) {
     }
   }
   if (pastas.has('entrevista')) return { chave: 'entrevista', rotulo: 'Chamado para entrevista 🎉' };
-  if (pastas.has('banco')) return { chave: 'banco', rotulo: 'No banco de talentos' };
+  if (pastas.has('banco')) return { chave: 'banco', rotulo: 'No Banco de Oportunidades' };
   if (pastas.has('entrevistados')) return { chave: 'espera', rotulo: 'Em espera' };
   return { chave: 'analise', rotulo: 'Em análise' };
 }
