@@ -31,6 +31,10 @@
 //    por um recrutador NÃO pode ser sobrescrita nem desfeita por outro —
 //    só quem registrou, ou o admin (Augusto), pode alterar (recusa 409
 //    nomeando quem registrou, no mesmo padrão da trava da reserva).
+// 8) A pasta de guarda (chave interna 'banco') se chama "Banco de
+//    Oportunidades" em toda a interface — renomeada a pedido do Augusto
+//    para não confundir com o "Banco de Talentos VIP", produto PAGO do
+//    site principal, que é outra coisa e mantém o nome dele.
 
 const crypto = require('crypto');
 
@@ -46,7 +50,7 @@ const FOLDER_LABELS = {
   reprovados: 'Reprovados',
   entrevista: 'Chamar para entrevista',
   entrevistados: 'Entrevistados',
-  banco: 'Banco de talentos',
+  banco: 'Banco de Oportunidades',
 };
 
 // ---------------------------------------------------------------- KV adapter
