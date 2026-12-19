@@ -165,6 +165,13 @@ function mascaraCel(c) {
   if (d.length === 11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
   return d || '—';
 }
+function codigoSoNumeros(codigo) {
+  // O código do participante é SÓ NÚMEROS (o servidor confere de novo).
+  // Código com qualquer outro caractere NUNCA é enviado ao servidor nem
+  // entra em atributo onclick — é ele que monta o botão "Ver cartão
+  // completo", e um código falso vindo do Forms é vetor de injeção.
+  return /^\d+$/.test(String(codigo ?? '').trim());
+}
 
 function mostrarTela(nome) {
   for (const id of ['tela-login', 'tela-ident', 'tela-painel']) $(id).classList.add('escondido');
@@ -212,7 +219,7 @@ function cartaoParticipante(p, clicavel = true) {
     <h3>${esc(p.nome || 'Participante')} <span class="muted">· código ${esc(p.codigo)}</span></h3>
     <div>📱 ${esc(mascaraCel(p.celular))} · 🎯 ${esc(p.area || '—')} · 💼 ${esc(p.vaga || '—')}</div>
     <div class="muted">⭐ ${esc(p.pontuacao || '—')} pts · ${esc(p.data_hora || '')} ${p.completo ? '' : '· <span class="tag alerta">registro antigo/parcial</span>'}</div>
-    ${clicavel ? `<p style="margin:8px 0 0"><button class="cinza" onclick="consultarCodigo('${esc(p.codigo)}')">Ver cartão completo</button></p>` : ''}
+    ${clicavel && codigoSoNumeros(p.codigo) ? `<p style="margin:8px 0 0"><button class="cinza" onclick="consultarCodigo('${String(p.codigo).trim()}')">Ver cartão completo</button></p>` : ''}
   </div>`;
 }
 
@@ -227,7 +234,11 @@ async function carregarLista() {
 }
 
 async function consultarCodigo(codigo) {
-  $('codigo').value = codigo;
+  if (!codigoSoNumeros(codigo)) {
+    erro($('consulta-erro'), 'Código inválido: o código do participante é formado só por números.');
+    return;
+  }
+  $('codigo').value = String(codigo).trim();
   await consultar();
 }
 
@@ -236,6 +247,7 @@ async function consultar() {
   $('resultado').innerHTML = '';
   const codigo = $('codigo').value.trim();
   if (!codigo) { erro($('consulta-erro'), 'Digite o código do participante.'); return; }
+  if (!codigoSoNumeros(codigo)) { erro($('consulta-erro'), 'Código inválido: o código do participante é formado só por números.'); return; }
   try {
     const r = await api('lookupParticipant', { codigo });
     const p = r.participant;
@@ -268,6 +280,18 @@ async function consultar() {
         : rsv.canRelease
           ? `<button class="perigo" onclick="alternarReserva(false)">Liberar reserva de ${rsvQuem}</button>`
           : `<button class="cinza" disabled style="cursor:default">🔒 Já reservado para ${rsvQuem}</button>`;
+
+    // Botão de desfazer contratação: só quem registrou, ou o admin
+    // (Augusto) — para os demais, aviso desabilitado nomeando quem
+    // registrou (a trava de verdade, inclusive contra sobrescrever, é a
+    // do servidor: registrar por cima da contratação de outro volta 409).
+    const ct = cross.hiring;
+    const ctQuem = ct && ct.nomeFantasia ? `${esc(ct.nome || '')} · ${esc(ct.nomeFantasia)}` : esc(ct ? (ct.nome || '') : '');
+    const ctBtn = !ct
+      ? ''
+      : (ct.userId === (eu && eu.userId) || (eu && eu.role === 'admin'))
+        ? '<button class="perigo" onclick="desfazerContratacao()">Desfazer contratação</button>'
+        : `<button class="cinza" disabled style="cursor:default">🔒 Contratação registrada por ${ctQuem}</button>`;
 
     const wppNumero = String(p.celular || '').replace(/\D/g, '');
     const wppTexto = encodeURIComponent(`Olá, ${p.nome || ''}! Aqui é da equipe de recrutamento. Vimos sua participação no Desafio das Profissões (código ${p.codigo}) e queremos falar com você sobre a vaga de ${p.vaga || 'seu interesse'}. Podemos conversar?`);
@@ -302,7 +326,7 @@ async function consultar() {
             <input id="ct-setor" placeholder="Setor/cargo" />
           </div>
           <p><button class="verde" onclick="registrarContratacao()">✅ Registrar contratação</button>
-          ${cross.hiring && cross.hiring.userId ? `<button class="perigo" onclick="desfazerContratacao()">Desfazer contratação</button>` : ''}</p>
+          ${ctBtn}</p>
           <div id="ct-erro"></div>
         </div>
       </div>`;
