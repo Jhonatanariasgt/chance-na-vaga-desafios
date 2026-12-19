@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Acompanhe seu andamento — Desafio das Profissões</title>
+<style>
+  :root{
+    --azul:#0b3d91; --azul2:#1266d6; --dourado:#f2b705; --fundo:#fdf8ec;
+    --cartao:#ffffff; --texto:#1c2733; --suave:#5a6b7d; --verde:#1d9e57;
+    --vermelho:#d23b3b; --borda:#e6ddc4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--fundo);color:var(--texto)}
+  header{background:linear-gradient(135deg,var(--azul),var(--azul2));color:#fff;padding:22px 16px;text-align:center}
+  header h1{margin:0 0 4px;font-size:26px}
+  header p{margin:0;font-size:16px;color:#ffe9a8}
+  .selo{margin-top:8px;font-size:13px;color:#dbe9ff}
+  main{max-width:720px;margin:0 auto;padding:16px}
+  .cartao{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px rgba(11,61,145,.06)}
+  h2{margin:0 0 10px;font-size:20px;color:var(--azul)}
+  label{display:block;font-weight:600;margin:12px 0 4px}
+  input{width:100%;padding:14px;font-size:17px;border:1px solid #c9cede;border-radius:10px;background:#fff}
+  button{cursor:pointer;border:0;border-radius:10px;padding:14px 20px;font-size:17px;font-weight:700;background:var(--azul2);color:#fff;width:100%}
+  button.dourado{background:var(--dourado);color:#3a2c00}
+  button.verde{background:var(--verde)}
+  button.cinza{background:#eef1f5;color:var(--texto)}
+  button:disabled{opacity:.55;cursor:wait}
+  .erro{background:#fdecec;color:#8c1f1f;border:1px solid #f3b8b8;padding:10px 12px;border-radius:10px;margin:10px 0}
+  .ok{background:#e8f8ef;color:#145c33;border:1px solid #a9dfc0;padding:10px 12px;border-radius:10px;margin:10px 0}
+  .muted{color:var(--suave);font-size:14px}
+  .escondido{display:none!important}
+  .status{font-size:22px;font-weight:800;color:var(--azul);background:#eef4ff;border:1px solid #c9d9f6;border-radius:12px;padding:14px;text-align:center}
+  .item{border:1px solid var(--borda);border-radius:12px;padding:12px;margin:8px 0;background:#fffdf4}
+  .item h3{margin:0 0 4px;font-size:17px}
+  .tag{display:inline-block;background:#eef4ff;color:var(--azul);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;margin:2px 4px 2px 0}
+  .tag.verde{background:#e8f8ef;color:#145c33}
+  .linha-toque{font-size:15px;color:var(--azul2);font-weight:700;cursor:pointer;background:none;border:0;padding:6px 0;text-align:left;width:auto}
+  .pequeno{font-size:13px}
+  .perigo-zona{margin-top:26px;border-top:1px dashed var(--borda);padding-top:12px}
+  button.perigo-link{background:none;color:var(--vermelho);font-size:13px;font-weight:600;padding:6px 0;width:auto;text-decoration:underline}
+  button.perigo{background:var(--vermelho);color:#fff}
+  .interruptor{display:flex;gap:10px;align-items:flex-start;background:#fffdf4;border:1px solid var(--borda);border-radius:12px;padding:12px;margin-top:12px}
+  .interruptor input{width:24px;height:24px;flex:0 0 auto;margin-top:2px}
+  .passo{display:inline-block;background:var(--azul);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+  @media (max-width:560px){ header h1{font-size:22px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Acompanhe seu andamento</h1>
+  <p>Desafio das Profissões — veja como está o seu currículo</p>
+  <div class="selo">Chance na Vaga — uma parceria com a LA Brasil · Apoio: Augusto na Mídia</div>
+</header>
+<main>
+  <!-- ACESSO COM CONFIRMAÇÃO DO CELULAR -->
+  <section id="tela-consulta" class="cartao">
+    <h2>Já participou? 👉 Acompanhe seu andamento</h2>
+    <p class="muted">Para proteger os seus dados, primeiro a gente confirma que o celular é seu: você recebe um <strong>código de confirmação</strong> no seu celular e digita ele aqui. Só depois disso o seu andamento aparece — e só para você.</p>
+
+    <div id="passo-1">
+      <p><span class="passo">Passo 1</span></p>
+      <label for="celular">Celular cadastrado (com DDD) — o mesmo do seu currículo</label>
+      <input id="celular" inputmode="tel" autocomplete="tel" placeholder="Ex.: 11 99999-0000" />
+      <div id="erro-passo1"></div>
+      <p style="margin-top:14px"><button id="btn-enviar-codigo" class="dourado" type="button">Receber código de confirmação</button></p>
+    </div>
+
+    <div id="passo-2" class="escondido">
+      <p><span class="passo">Passo 2</span></p>
+      <p class="muted">Enviamos um código de 6 dígitos para o seu celular. Ele vale por 10 minutos.</p>
+      <label for="codigo-confirmacao">Código de confirmação</label>
+      <input id="codigo-confirmacao" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Ex.: 123456" />
+      <div id="erro-passo2"></div>
+      <p style="margin-top:14px"><button id="btn-confirmar" class="dourado" type="button">Confirmar</button></p>
+    </div>
+
+    <div id="passo-3" class="escondido">
+      <div class="ok">✅ Celular confirmado! Agora é só informar o seu código de participação.</div>
+      <p><span class="passo">Passo 3</span></p>
+      <label for="codigo">Seu código de participação</label>
+      <input id="codigo" inputmode="numeric" autocomplete="off" placeholder="Ex.: 5056" />
+      <div id="erro-consulta"></div>
+      <p style="margin-top:14px"><button id="btn-consultar" class="dourado" type="button">Ver meu andamento</button></p>
+      <button class="linha-toque" id="abre-recuperar" type="button">Não lembra o seu código? Toque aqui</button>
+      <div id="bloco-recuperar" class="escondido">
+        <p class="muted">Como o seu celular já está confirmado, a gente mostra o seu código aqui mesmo:</p>
+        <div id="erro-recuperar"></div>
+        <p style="margin-top:12px"><button id="btn-recuperar" class="cinza" type="button">Mostrar meu código</button></p>
+        <div id="ok-recuperar"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTADO -->
+  <section id="tela-resultado" class="escondido">
+    <div class="cartao">
+      <h2 id="saudacao">Olá!</h2>
+      <p class="muted">Este é o andamento do seu currículo nas empresas parceiras:</p>
+      <div class="status" id="status">Em análise</div>
+      <div id="bloco-mensagem"></div>
+      <h2 style="margin-top:20px">Quem viu seu currículo 👀</h2>
+      <div id="lista-visualizacoes"><p class="muted">Por enquanto, nenhuma empresa parceira visualizou seu currículo por aqui. Assim que alguém olhar, aparece nesta tela.</p></div>
+    </div>
+
+    <div class="cartao">
+      <h2>Suas participações</h2>
+      <div id="lista-participacoes"></div>
+      <p class="muted">Lembrete de sempre: a pontuação não aprova nem reprova ninguém — ela mostra o seu desempenho e ajuda você a evoluir. A contratação depende da análise e da entrevista com a empresa parceira.</p>
+      <p class="muted">Quer treinar de novo e melhorar? É grátis — é só participar outra vez na página do Desafio das Profissões.</p>
+
+      <div class="interruptor">
+        <input type="checkbox" id="avisos" />
+        <label for="avisos" style="margin:0;font-weight:600">Quero ser avisado no celular quando houver novidade no meu currículo
+          <span class="muted pequeno" style="display:block;font-weight:400">Por enquanto a gente só guarda a sua preferência, sem custo nenhum. O aviso começa a ser enviado quando esse serviço for ligado — aí você será avisado do importante: chamado para entrevista, mensagem da empresa e contratação.</span>
+        </label>
+      </div>
+      <div id="ok-avisos"></div>
+
+      <p class="muted" style="margin-top:16px">Esta área é só para você <strong>acompanhar</strong>. Para falar com a equipe do Chance na Vaga, o canal é o WhatsApp <strong>(11) 2450-7370</strong>.</p>
+      <p><button id="btn-sair" class="cinza" type="button">Sair e limpar a tela</button></p>
+
+      <div class="perigo-zona">
+        <button class="perigo-link" id="btn-excluir-abre" type="button">Excluir meus dados</button>
+        <div id="bloco-excluir" class="escondido">
+          <p class="pequeno" style="color:#8c1f1f">Atenção: excluir apaga <strong>tudo</strong> o que é seu aqui — suas participações e todos os registros ligados ao seu código nas empresas parceiras (consultas, pastas, convites e observações). A exclusão é <strong>definitiva</strong>: nem uma nova sincronização da base traz os dados de volta. Não dá para desfazer.</p>
+          <button id="btn-excluir-confirma" class="perigo" type="button">Entendi — excluir meus dados</button>
+          <div id="erro-excluir"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let sessao = { token: '', codigo: '' };
+
+  async function api(action, extra) {
+    const resp = await fetch('/api/participante', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...extra }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const e = new Error(data.error || 'Algo deu errado. Tente de novo.');
+      e.precisaConfirmar = Boolean(data.precisaConfirmar);
+      throw e;
+    }
+    return data;
+  }
+  function esc(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
+  function erro(el, msg) { el.innerHTML = msg ? `<div class="erro">${esc(msg)}</div>` : ''; }
+  function okMsg(el, msg) { el.innerHTML = msg ? `<div class="ok">${msg}</div>` : ''; }
+  function fmtData(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return iso || '';
+    return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  function sessaoExpirou() {
+    sessao = { token: '', codigo: '' };
+    try { sessionStorage.removeItem('part_token'); } catch (e) {}
+    $('tela-resultado').classList.add('escondido');
+    $('tela-consulta').classList.remove('escondido');
+    $('passo-3').classList.add('escondido');
+    $('passo-2').classList.add('escondido');
+    $('passo-1').classList.remove('escondido');
+    erro($('erro-passo1'), 'A confirmação venceu. Peça um código novo para continuar.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  $('btn-enviar-codigo').addEventListener('click', async () => {
+    erro($('erro-passo1'), '');
+    const btn = $('btn-enviar-codigo');
+    btn.disabled = true;
+    try {
+      await api('solicitarConfirmacao', { celular: $('celular').value.trim() });
+      $('passo-1').classList.add('escondido');
+      $('passo-2').classList.remove('escondido');
+      $('codigo-confirmacao').focus();
+    } catch (e) { erro($('erro-passo1'), e.message); }
+    btn.disabled = false;
+  });
+
+  $('btn-confirmar').addEventListener('click', async () => {
+    erro($('erro-passo2'), '');
+    const btn = $('btn-confirmar');
+    btn.disabled = true;
+    try {
+      const r = await api('confirmarCodigo', {
+        celular: $('celular').value.trim(),
+        codigo: $('codigo-confirmacao').value.trim(),
+      });
+      sessao.token = r.token;
+      try { sessionStorage.setItem('part_token', r.token); } catch (e) {}
+      $('passo-2').classList.add('escondido');
+      $('passo-3').classList.remove('escondido');
+      $('codigo').focus();
+    } catch (e) { erro($('erro-passo2'), e.message); }
+    btn.disabled = false;
+  });
+
+  $('btn-consultar').addEventListener('click', async () => {
+    erro($('erro-consulta'), '');
+    const codigo = $('codigo').value.trim();
+    const btn = $('btn-consultar');
+    btn.disabled = true;
+    try {
+      const r = await api('consultar', { token: sessao.token, codigo });
+      sessao.codigo = codigo;
+      mostrar(r);
+    } catch (e) {
+      if (e.precisaConfirmar) { sessaoExpirou(); } else { erro($('erro-consulta'), e.message); }
+    }
+    btn.disabled = false;
+  });
+
+  $('abre-recuperar').addEventListener('click', () => $('bloco-recuperar').classList.toggle('escondido'));
+  $('btn-recuperar').addEventListener('click', async () => {
+    erro($('erro-recuperar'), ''); okMsg($('ok-recuperar'), '');
+    try {
+      const r = await api('recuperarCodigo', { token: sessao.token });
+      okMsg($('ok-recuperar'), `${esc(r.primeiroNome)}, seu código é <strong>${esc(r.codigo)}</strong>. Anote ele e use na consulta aqui em cima.`);
+      $('codigo').value = r.codigo;
+    } catch (e) {
+      if (e.precisaConfirmar) { sessaoExpirou(); } else { erro($('erro-recuperar'), e.message); }
+    }
+  });
+
+  function mostrar(r) {
+    $('saudacao').textContent = `Olá, ${r.primeiroNome}! 👋`;
+    $('status').textContent = r.status.rotulo;
+    $('bloco-mensagem').innerHTML = r.mensagem.recebida
+      ? `<div class="ok" style="margin-top:12px">✉️ <strong>Enviaram uma mensagem pra você:</strong> uma empresa parceira tentou falar com você pelo WhatsApp. Dá uma olhada nas suas conversas e responde, pra não perder a oportunidade.</div>`
+      : '';
+    $('lista-visualizacoes').innerHTML = r.visualizacoes.length
+      ? r.visualizacoes.map((v) => `<div class="item">Seu currículo foi visualizado por <strong>${esc(v.nome)}</strong> · ${esc(v.nomeFantasia)}<br><span class="muted">em ${esc(fmtData(v.quando))}</span></div>`).join('')
+      : '<p class="muted">Por enquanto, nenhuma empresa parceira visualizou seu currículo por aqui. Assim que alguém olhar, aparece nesta tela.</p>';
+    $('lista-participacoes').innerHTML = r.participacoes.map((p) => `
+      <div class="item">
+        <h3>${esc(p.desafio || 'Desafio')} ${p.area ? '— ' + esc(p.area) : ''}</h3>
+        <span class="tag">${esc(p.data_hora || '')}</span>
+        ${p.pontuacao ? `<span class="tag verde">${esc(p.pontuacao)} pontos</span>` : ''}
+        ${p.acertos ? `<span class="tag">${esc(p.acertos)} acertos</span>` : ''}
+        ${p.vaga ? `<div class="muted" style="margin-top:4px">Vaga: ${esc(p.vaga)}</div>` : ''}
+      </div>`).join('');
+    $('avisos').checked = Boolean(r.avisosCelular);
+    $('tela-consulta').classList.add('escondido');
+    $('tela-resultado').classList.remove('escondido');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  $('avisos').addEventListener('change', async () => {
+    okMsg($('ok-avisos'), '');
+    try {
+      const r = await api('salvarAvisos', { token: sessao.token, codigo: sessao.codigo, avisos: $('avisos').checked });
+      okMsg($('ok-avisos'), r.avisosCelular
+        ? 'Preferência guardada! Quando o serviço de avisos for ligado, você será avisado das novidades importantes.'
+        : 'Preferência desligada. Você continua podendo acompanhar tudo por aqui.');
+    } catch (e) {
+      if (e.precisaConfirmar) { sessaoExpirou(); } else { erro($('ok-avisos'), e.message); }
+    }
+  });
+
+  $('btn-sair').addEventListener('click', () => {
+    sessao = { token: '', codigo: '' };
+    try { sessionStorage.removeItem('part_token'); } catch (e) {}
+    $('codigo').value = ''; $('celular').value = ''; $('codigo-confirmacao').value = '';
+    $('tela-resultado').classList.add('escondido');
+    $('tela-consulta').classList.remove('escondido');
+    $('passo-3').classList.add('escondido');
+    $('passo-2').classList.add('escondido');
+    $('passo-1').classList.remove('escondido');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  $('btn-excluir-abre').addEventListener('click', () => $('bloco-excluir').classList.toggle('escondido'));
+  $('btn-excluir-confirma').addEventListener('click', async () => {
+    erro($('erro-excluir'), '');
+    const btn = $('btn-excluir-confirma');
+    btn.disabled = true;
+    try {
+      await api('excluirMeusDados', { token: sessao.token, codigo: sessao.codigo, confirmar: true });
+      sessao = { token: '', codigo: '' };
+      try { sessionStorage.removeItem('part_token'); } catch (e) {}
+      document.querySelector('main').innerHTML = `<div class="cartao"><h2>Pronto — seus dados foram excluídos</h2><p class="muted">Apagamos suas participações e todos os registros ligados ao seu código, de forma definitiva. Se um dia quiser participar de novo, é só fazer uma participação nova na página do Desafio das Profissões — você vai receber um código novo. Obrigado e boa sorte! 🍀</p></div>`;
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      if (e.precisaConfirmar) { sessaoExpirou(); } else { erro($('erro-excluir'), e.message); btn.disabled = false; }
+    }
+  });
+
+  // Se já houver uma sessão de confirmação viva neste aparelho, pula para o passo 3.
+  (function () {
+    let t = '';
+    try { t = sessionStorage.getItem('part_token') || ''; } catch (e) {}
+    if (t) {
+      sessao.token = t;
+      $('passo-1').classList.add('escondido');
+      $('passo-3').classList.remove('escondido');
+    }
+  })();
+</script>
+</body>
+</html>
