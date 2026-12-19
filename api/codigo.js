@@ -9,6 +9,10 @@
 //   página cai para o contador antigo; se tudo falhar, a página mostra uma
 //   mensagem amigável para tentar de novo. Sorteio local, nunca mais.
 // - Limite por IP para não virar fábrica de códigos (padrão: 30/hora).
+// - Este endpoint NÃO recebe código de participante: ele só EMITE, e o
+//   código emitido é sempre numérico por construção (sorteio de inteiro na
+//   faixa). A regra "código é só números" (2ª revisão do Jonathan, 19 dez
+//   2026) é aplicada na entrada em api/panel.js e api/participante.js.
 
 const crypto = require('crypto');
 
