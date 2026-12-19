@@ -6,11 +6,28 @@
 // - seed e sincronização da base exigem o cabeçalho x-panel-key com o valor da
 //   variável de ambiente PANEL_API_KEY.
 // Para teste local: PANEL_LOCAL_KV=1 usa um KV em memória (nunca em produção).
+//
+// REVISÃO DE SEGURANÇA (19 dez 2026, pós-revisão do Jonathan):
+// 1) Login com USUÁRIO + SENHA FORTE e bloqueio temporário após tentativas
+//    erradas (padrão: 5 falhas -> trava de 15 min, por usuário+IP).
+// 2) Estado em chaves POR REGISTRO (nada de um blob único): escritas
+//    simultâneas em registros diferentes não se apagam; mutações no mesmo
+//    registro passam por uma trava curta por código.
+// 3) Exclusão é DEFINITIVA: toda exclusão grava uma lápide (tombstone) por
+//    código e por celular; a sincronização consulta as lápides e NUNCA
+//    ressuscita um excluído, e as leituras também filtram lápides.
+// 4) O histórico (diálogo) do recrutador registra só o CÓDIGO do participante,
+//    nunca o nome.
+// 5) Todo código emitido/sincronizado é registrado em panel:code:<codigo>
+//    (SET NX) — código de excluído nunca é reutilizado.
 
 const crypto = require('crypto');
 
 const PBKDF2_ITER = 210000;
 const SESSION_TTL_S = 12 * 60 * 60;
+const LOGIN_MAX_FAILS = Number(process.env.PANEL_LOGIN_MAX_FAILS || 5);
+const LOGIN_LOCK_S = Number(process.env.PANEL_LOGIN_LOCK_S || 900);
+const LOGIN_FAIL_WINDOW_S = 15 * 60;
 const FOLDERS = ['consultados', 'aprovados', 'reprovados', 'entrevista', 'entrevistados', 'banco'];
 const FOLDER_LABELS = {
   consultados: 'Consultados',
@@ -22,10 +39,15 @@ const FOLDER_LABELS = {
 };
 
 // ---------------------------------------------------------------- KV adapter
-// Em teste local, o mapa é compartilhado via globalThis para que api/panel.js e
-// api/participante.js enxerguem o mesmo "KV" (em produção quem compartilha é o
-// KV REST de verdade; este mapa só existe com PANEL_LOCAL_KV=1).
+// Em teste local, o mapa é compartilhado via globalThis para que api/panel.js,
+// api/participante.js e api/codigo.js enxerguem o mesmo "KV" (em produção quem
+// compartilha é o KV REST de verdade; este mapa só existe com PANEL_LOCAL_KV=1).
+// Comandos usados: GET, SET (EX, NX), DEL, INCR, SADD, SMEMBERS, SREM.
 const localKv = globalThis.__panelLocalKv || (globalThis.__panelLocalKv = new Map());
+function localExpired(item) {
+  if (item && item.exp && Date.now() > item.exp) { return true; }
+  return false;
+}
 async function kvCmd(args) {
   const url = process.env.KV_REST_API_URL;
   const token = process.env.KV_REST_API_TOKEN;
@@ -41,20 +63,56 @@ async function kvCmd(args) {
     return data.result;
   }
   if (process.env.PANEL_LOCAL_KV === '1') {
-    const [cmd, key, value] = args;
+    const [cmd, key] = args;
+    const item = localKv.get(key);
+    if (item && localExpired(item)) localKv.delete(key);
     if (cmd === 'GET') {
-      const item = localKv.get(key);
-      if (!item) return null;
-      if (item.exp && Date.now() > item.exp) { localKv.delete(key); return null; }
-      return item.value;
+      const it = localKv.get(key);
+      if (!it || it.__set) return null;
+      return it.value;
     }
     if (cmd === 'SET') {
+      const value = args[2];
+      const nx = args.includes('NX');
       const exIdx = args.indexOf('EX');
       const exp = exIdx >= 0 ? Date.now() + Number(args[exIdx + 1]) * 1000 : null;
+      const atual = localKv.get(key);
+      if (nx && atual && !atual.__set) return null;
       localKv.set(key, { value, exp });
       return 'OK';
     }
-    if (cmd === 'DEL') { localKv.delete(key); return 1; }
+    if (cmd === 'DEL') { return localKv.delete(key) ? 1 : 0; }
+    if (cmd === 'INCR') {
+      const it = localKv.get(key);
+      const n = (it && !it.__set ? Number(it.value) || 0 : 0) + 1;
+      localKv.set(key, { value: String(n), exp: it ? it.exp : null });
+      return n;
+    }
+    if (cmd === 'EXPIRE') {
+      const it = localKv.get(key);
+      if (!it) return 0;
+      it.exp = Date.now() + Number(args[2]) * 1000;
+      return 1;
+    }
+    if (cmd === 'SADD') {
+      let it = localKv.get(key);
+      if (!it || !it.__set) { it = { __set: true, members: new Set(), exp: null }; localKv.set(key, it); }
+      const antes = it.members.size;
+      for (const m of args.slice(2)) it.members.add(String(m));
+      return it.members.size - antes;
+    }
+    if (cmd === 'SMEMBERS') {
+      const it = localKv.get(key);
+      if (!it || !it.__set) return [];
+      return [...it.members];
+    }
+    if (cmd === 'SREM') {
+      const it = localKv.get(key);
+      if (!it || !it.__set) return 0;
+      let n = 0;
+      for (const m of args.slice(2)) if (it.members.delete(String(m))) n++;
+      return n;
+    }
     throw new Error(`KV local: comando não suportado ${cmd}`);
   }
   throw new Error('KV não configurado: conecte um KV Store ao projeto na Vercel (KV_REST_API_URL/KV_REST_API_TOKEN).');
@@ -68,6 +126,31 @@ async function kvSetJson(key, value, ttlS) {
   const args = ['SET', key, JSON.stringify(value)];
   if (ttlS) args.push('EX', String(ttlS));
   return kvCmd(args);
+}
+async function kvIncrComJanela(key, janelaS) {
+  const n = await kvCmd(['INCR', key]);
+  if (n === 1) { try { await kvCmd(['EXPIRE', key, String(janelaS)]); } catch { /* sem TTL no pior caso */ } }
+  return n;
+}
+// Trava curta por nome (SET NX com expiração): serializa mutações no MESMO
+// registro sem bloquear registros diferentes.
+async function withLock(nome, fn) {
+  const key = `panel:lock:${nome}`;
+  const token = crypto.randomBytes(8).toString('hex');
+  for (let i = 0; i < 30; i++) {
+    const ok = await kvCmd(['SET', key, token, 'NX', 'EX', '10']);
+    if (ok === 'OK') {
+      try { return await fn(); }
+      finally {
+        try {
+          const cur = await kvCmd(['GET', key]);
+          if (cur === token) await kvCmd(['DEL', key]);
+        } catch { /* a trava expira sozinha */ }
+      }
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return fn(); // contenção extrema: segue sem trava em vez de travar o painel
 }
 
 // ---------------------------------------------------------------- senhas
@@ -102,6 +185,11 @@ function cnpjValido(cnpj) {
 // ---------------------------------------------------------------- utilidades
 const now = () => new Date().toISOString();
 const firstName = (nome) => String(nome || '').trim().split(/\s+/)[0] || '';
+function soDigitos(v) {
+  let n = String(v || '').replace(/\D/g, '');
+  if (n.length > 11 && n.startsWith('55')) n = n.slice(2);
+  return n;
+}
 function publicIdent(user) {
   if (!user || !user.ident) return null;
   return { nome: user.ident.nome, nomeFantasia: user.ident.nomeFantasia };
@@ -115,6 +203,45 @@ function cardResumo(p) {
     vaga: p.vaga || '', pontuacao: p.pontuacao || '', data_hora: p.data_hora || '',
     origem: p.origem || '', completo: completo(p),
   };
+}
+function ipDo(req) {
+  const xff = String((req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim();
+  return xff || (req.socket && req.socket.remoteAddress) || 'local';
+}
+
+// ------------------------------------------------- modelo de dados (por registro)
+// panel:user:<id>            usuário (hash PBKDF2, identificação, bloqueio)
+// panel:users:index          SET de ids de usuário
+// panel:participant:<codigo> registro atual do participante
+// panel:participants:index   SET de códigos
+// panel:participations:<cod> histórico de participações do código
+// panel:cross:<codigo>       consultas/reserva/contratação/convites do código
+// panel:state:<userId>       pastas, notas e diálogo do recrutador
+// panel:pref:<codigo>        preferência de avisos do participante
+// panel:session:<token>      sessão do painel (12h)
+// panel:tomb:<codigo>        lápide da exclusão (por código)
+// panel:tombcel:<celular>    lápide da exclusão (por celular) -> código
+// panel:code:<codigo>        registro de código emitido (nunca apagado)
+async function getUser(id) { return kvGetJson(`panel:user:${id}`, null); }
+async function saveUser(user) {
+  await kvSetJson(`panel:user:${user.id}`, user);
+  await kvCmd(['SADD', 'panel:users:index', user.id]);
+}
+async function listUserIds() { return kvCmd(['SMEMBERS', 'panel:users:index']); }
+async function getParticipant(codigo) { return kvGetJson(`panel:participant:${codigo}`, null); }
+async function getCross(codigo) {
+  return kvGetJson(`panel:cross:${codigo}`, { consultations: [], reservation: null, hiring: null, invites: [] });
+}
+async function saveCross(codigo, cross) { await kvSetJson(`panel:cross:${codigo}`, cross); }
+async function isTombstoned(codigo, celular) {
+  if (codigo && (await kvCmd(['GET', `panel:tomb:${codigo}`]))) return true;
+  const cel = soDigitos(celular);
+  if (cel && (await kvCmd(['GET', `panel:tombcel:${cel}`]))) return true;
+  return false;
+}
+async function registrarCodigo(codigo, origem) {
+  // SET NX: se o código já foi emitido alguma vez (mesmo excluído), não reemite.
+  return kvCmd(['SET', `panel:code:${codigo}`, JSON.stringify({ issuedAt: now(), origem }), 'NX']);
 }
 
 // ---------------------------------------------------------------- handler
@@ -138,7 +265,7 @@ module.exports = async (req, res) => {
     }
 
     // --- rotas de administração do sistema (seed/sync), protegidas pela PANEL_API_KEY
-    if (action === 'seedUsers' || action === 'syncParticipants') {
+    if (action === 'seedUsers' || action === 'syncParticipants' || action === 'listTombstones') {
       const key = req.headers['x-panel-key'] || '';
       const expected = process.env.PANEL_API_KEY || '';
       if (!expected) return send(503, { error: 'PANEL_API_KEY não configurada na Vercel.' });
@@ -146,59 +273,101 @@ module.exports = async (req, res) => {
       const b = Buffer.from(expected);
       if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return send(401, { error: 'Chave inválida.' });
 
+      if (action === 'listTombstones') {
+        const lista = await kvCmd(['SMEMBERS', 'panel:tombstones:index']);
+        const out = [];
+        for (const codigo of lista) {
+          const t = await kvGetJson(`panel:tomb:${codigo}`, null);
+          if (t) out.push({ codigo, celular: t.celular || '', ts: t.ts || '' });
+        }
+        return send(200, { ok: true, tombstones: out });
+      }
+
       if (action === 'seedUsers') {
-        const users = await kvGetJson('panel:users', {});
         let created = 0;
+        let updated = 0;
         for (const u of body.users || []) {
           if (!u.id || !u.pwHash) continue;
-          if (!users[u.id]) {
-            users[u.id] = {
+          const atual = await getUser(u.id);
+          if (!atual) {
+            await saveUser({
               id: u.id, label: u.label || u.id, role: u.role === 'admin' ? 'admin' : 'recruiter',
               pwHash: u.pwHash, blocked: false, ident: null,
-            };
+            });
             created++;
+          } else {
+            // Re-seed (ex.: troca de senhas) atualiza rótulo/papel/hash e
+            // PRESERVA identificação e estado de bloqueio.
+            atual.label = u.label || atual.label;
+            atual.role = u.role === 'admin' ? 'admin' : 'recruiter';
+            atual.pwHash = u.pwHash;
+            await saveUser(atual);
+            updated++;
           }
         }
-        await kvSetJson('panel:users', users);
-        return send(200, { ok: true, created, total: Object.keys(users).length });
+        const total = (await listUserIds()).length;
+        return send(200, { ok: true, created, updated, total });
       }
-      // syncParticipants
-      const participants = await kvGetJson('panel:participants', {});
-      const participations = await kvGetJson('panel:participations', {});
+
+      // syncParticipants — respeita as lápides: excluído NUNCA volta.
       let up = 0;
+      let skipped = 0;
       for (const r of body.records || []) {
         const codigo = String(r.codigo || '').trim();
         if (!codigo) continue;
-        participants[codigo] = { ...(participants[codigo] || {}), ...r, codigo };
-        // Histórico de participações do código (a Área do Participante mostra
-        // todas as áreas/datas/pontuações, não só o registro mais recente).
-        const entry = {
-          desafio: r.desafio || '', area: r.area || '', vaga: r.vaga || '',
-          data_hora: r.data_hora || '', pontuacao: r.pontuacao || '',
-          acertos: r.acertos || '', questoes_respondidas: r.questoes_respondidas || '',
-          total_questoes: r.total_questoes || '', nivel: r.nivel || '',
-          detalhe: r.detalhe || '', origem: r.origem || '',
-        };
-        const lista = participations[codigo] || [];
-        const chave = [entry.data_hora, entry.desafio, entry.area, entry.pontuacao].join('|');
-        if (!lista.some((e) => [e.data_hora, e.desafio, e.area, e.pontuacao].join('|') === chave)) {
-          lista.push(entry);
-        }
-        participations[codigo] = lista;
-        up++;
+        if (await isTombstoned(codigo, r.celular)) { skipped++; continue; }
+        await withLock(`sync:${codigo}`, async () => {
+          if (await isTombstoned(codigo, r.celular)) { skipped++; return; }
+          const atual = (await getParticipant(codigo)) || {};
+          await kvSetJson(`panel:participant:${codigo}`, { ...atual, ...r, codigo });
+          await kvCmd(['SADD', 'panel:participants:index', codigo]);
+          await registrarCodigo(codigo, 'sync');
+          // Histórico de participações do código (a Área do Participante mostra
+          // todas as áreas/datas/pontuações, não só o registro mais recente).
+          const entry = {
+            desafio: r.desafio || '', area: r.area || '', vaga: r.vaga || '',
+            data_hora: r.data_hora || '', pontuacao: r.pontuacao || '',
+            acertos: r.acertos || '', questoes_respondidas: r.questoes_respondidas || '',
+            total_questoes: r.total_questoes || '', nivel: r.nivel || '',
+            detalhe: r.detalhe || '', origem: r.origem || '',
+          };
+          const lista = await kvGetJson(`panel:participations:${codigo}`, []);
+          const chave = [entry.data_hora, entry.desafio, entry.area, entry.pontuacao].join('|');
+          if (!lista.some((e) => [e.data_hora, e.desafio, e.area, e.pontuacao].join('|') === chave)) {
+            lista.push(entry);
+          }
+          await kvSetJson(`panel:participations:${codigo}`, lista);
+          up++;
+        });
       }
-      await kvSetJson('panel:participants', participants);
-      await kvSetJson('panel:participations', participations);
-      return send(200, { ok: true, upserted: up, total: Object.keys(participants).length });
+      const total = (await kvCmd(['SMEMBERS', 'panel:participants:index'])).length;
+      return send(200, { ok: true, upserted: up, skippedExcluidos: skipped, total });
     }
 
-    // --- login (só a senha de 6 dígitos, como no painel atual)
+    // --- login: USUÁRIO + SENHA FORTE, com bloqueio após tentativas erradas
     if (action === 'login') {
+      const username = String(body.username || '').trim().toLowerCase();
       const password = String(body.password || '');
-      if (!/^\d{6}$/.test(password)) return send(400, { error: 'Digite a senha de 6 dígitos.' });
-      const users = await kvGetJson('panel:users', {});
-      const user = Object.values(users).find((u) => verifyPassword(password, u.pwHash));
-      if (!user) return send(401, { error: 'Senha não reconhecida.' });
+      if (!username || !password) return send(400, { error: 'Digite seu usuário e sua senha.' });
+      const ip = ipDo(req);
+      const lockKey = `panel:loginlock:${username}:${ip}`;
+      const failKey = `panel:loginfail:${username}:${ip}`;
+      const travado = await kvCmd(['GET', lockKey]);
+      if (travado) {
+        return send(429, { error: 'Muitas tentativas erradas. Acesso travado por alguns minutos — tente de novo mais tarde.' });
+      }
+      const user = await getUser(username);
+      const ok = user ? verifyPassword(password, user.pwHash) : false;
+      if (!ok) {
+        const fails = await kvIncrComJanela(failKey, LOGIN_FAIL_WINDOW_S);
+        if (fails >= LOGIN_MAX_FAILS) {
+          await kvSetJson(lockKey, { lockedAt: now(), username }, LOGIN_LOCK_S);
+          await kvCmd(['DEL', failKey]);
+        }
+        // Erro genérico: não revela se foi o usuário ou a senha.
+        return send(401, { error: 'Usuário ou senha não conferidos. Confira e tente de novo.' });
+      }
+      await kvCmd(['DEL', failKey]);
       if (user.blocked) return send(403, { error: 'Acesso bloqueado. Fale com o Augusto.' });
       const token = crypto.randomBytes(32).toString('hex');
       await kvSetJson(`panel:session:${token}`, { userId: user.id, createdAt: now() }, SESSION_TTL_S);
@@ -213,14 +382,12 @@ module.exports = async (req, res) => {
     if (!token) return send(401, { error: 'Sessão ausente. Entre de novo.' });
     const session = await kvGetJson(`panel:session:${token}`, null);
     if (!session) return send(401, { error: 'Sessão vencida. Entre de novo.' });
-    const users = await kvGetJson('panel:users', {});
-    const user = users[session.userId];
+    const user = await getUser(session.userId);
     if (!user) return send(401, { error: 'Usuário não encontrado.' });
     if (user.blocked) return send(403, { error: 'Acesso bloqueado. Fale com o Augusto.' });
 
     const loadState = async () => kvGetJson(`panel:state:${user.id}`, { folders: {}, notes: {}, activity: [] });
     const saveState = async (st) => kvSetJson(`panel:state:${user.id}`, st);
-    const loadCross = async () => kvGetJson('panel:cross', { consultations: {}, reservations: {}, hirings: {}, invites: {} });
     const logActivity = async (st, text) => {
       st.activity.unshift({ ts: now(), text });
       st.activity = st.activity.slice(0, 200);
@@ -251,8 +418,7 @@ module.exports = async (req, res) => {
         }
         if (!cnpjValido(ident.cnpj)) return send(400, { error: 'CNPJ inválido. Confira os números e tente de novo.' });
         user.ident = ident;
-        users[user.id] = user;
-        await kvSetJson('panel:users', users);
+        await saveUser(user);
         const st = await loadState();
         await logActivity(st, 'Salvou a identificação da empresa.');
         await saveState(st);
@@ -267,8 +433,13 @@ module.exports = async (req, res) => {
 
     switch (action) {
       case 'listParticipants': {
-        const participants = await kvGetJson('panel:participants', {});
-        const all = Object.values(participants).map(cardResumo);
+        const codigos = await kvCmd(['SMEMBERS', 'panel:participants:index']);
+        const all = [];
+        for (const codigo of codigos) {
+          if (await isTombstoned(codigo)) continue; // a exclusão sempre vence
+          const p = await getParticipant(codigo);
+          if (p) all.push(cardResumo(p));
+        }
         all.sort((a, b) => Number(b.codigo) - Number(a.codigo));
         return send(200, {
           ok: true,
@@ -278,21 +449,27 @@ module.exports = async (req, res) => {
       }
       case 'lookupParticipant': {
         const codigo = String(body.codigo || '').trim();
-        const participants = await kvGetJson('panel:participants', {});
-        const p = participants[codigo];
+        if (await isTombstoned(codigo)) return send(404, { error: 'Nenhum participante com esse código.' });
+        const p = await getParticipant(codigo);
         if (!p) return send(404, { error: 'Nenhum participante com esse código.' });
-        const cross = await loadCross();
-        cross.consultations[codigo] = cross.consultations[codigo] || [];
-        if (!cross.consultations[codigo].some((c) => c.userId === user.id)) {
-          cross.consultations[codigo].push({
-            userId: user.id, nome: firstName(user.ident.nome), nomeFantasia: user.ident.nomeFantasia, ts: now(),
-          });
-        }
-        await kvSetJson('panel:cross', cross);
+        const resultado = await withLock(`cross:${codigo}`, async () => {
+          const cross = await getCross(codigo);
+          cross.consultations = cross.consultations || [];
+          if (!cross.consultations.some((c) => c.userId === user.id)) {
+            cross.consultations.push({
+              userId: user.id, nome: firstName(user.ident.nome), nomeFantasia: user.ident.nomeFantasia, ts: now(),
+            });
+            await saveCross(codigo, cross);
+          }
+          return cross;
+        });
+        const cross = resultado;
         const st = await loadState();
-        await logActivity(st, `Consultou o código ${codigo} (${p.nome || 'sem nome'}).`);
+        // Histórico SEM o nome do participante: só o código (regra LGPD).
+        await logActivity(st, `Consultou o código ${codigo}.`);
         await saveState(st);
-        const others = (cross.consultations[codigo] || []).filter((c) => c.userId !== user.id);
+        const others = (cross.consultations || []).filter((c) => c.userId !== user.id);
+        const dono = cross.reservation ? await getUser(cross.reservation) : null;
         return send(200, {
           ok: true,
           participant: { ...p, completo: completo(p) },
@@ -300,9 +477,8 @@ module.exports = async (req, res) => {
             consultedByMe: true,
             consultedByOthers: others,
             reservation: (() => {
-              const donoId = cross.reservations[codigo];
+              const donoId = cross.reservation;
               if (!donoId) return null;
-              const dono = users[donoId];
               return {
                 mine: donoId === user.id,
                 byUserId: donoId,
@@ -311,9 +487,9 @@ module.exports = async (req, res) => {
                 canRelease: donoId === user.id || user.role === 'admin',
               };
             })(),
-            invites: (cross.invites[codigo] || []).filter((i) => i.userId !== user.id),
-            invitedByMe: (cross.invites[codigo] || []).some((i) => i.userId === user.id),
-            hiring: cross.hirings[codigo] || null,
+            invites: (cross.invites || []).filter((i) => i.userId !== user.id),
+            invitedByMe: (cross.invites || []).some((i) => i.userId === user.id),
+            hiring: cross.hiring || null,
           },
           myNote: st.notes[codigo] || '',
           myFolders: FOLDERS.filter((f) => (st.folders[f] || []).includes(codigo)),
@@ -323,8 +499,9 @@ module.exports = async (req, res) => {
         const codigo = String(body.codigo || '').trim();
         const folder = String(body.folder || '');
         if (!FOLDERS.includes(folder)) return send(400, { error: 'Pasta inválida.' });
-        const participants = await kvGetJson('panel:participants', {});
-        if (!participants[codigo]) return send(404, { error: 'Participante não encontrado.' });
+        if (await isTombstoned(codigo)) return send(404, { error: 'Participante não encontrado.' });
+        const p = await getParticipant(codigo);
+        if (!p) return send(404, { error: 'Participante não encontrado.' });
         const st = await loadState();
         st.folders[folder] = st.folders[folder] || [];
         const idx = st.folders[folder].indexOf(codigo);
@@ -332,14 +509,16 @@ module.exports = async (req, res) => {
         if (idx >= 0) { st.folders[folder].splice(idx, 1); saved = false; }
         else { st.folders[folder].push(codigo); saved = true; }
         if (folder === 'entrevista') {
-          const cross = await loadCross();
-          cross.invites[codigo] = (cross.invites[codigo] || []).filter((i) => i.userId !== user.id);
-          if (saved) {
-            cross.invites[codigo].push({
-              userId: user.id, nome: firstName(user.ident.nome), nomeFantasia: user.ident.nomeFantasia, ts: now(),
-            });
-          }
-          await kvSetJson('panel:cross', cross);
+          await withLock(`cross:${codigo}`, async () => {
+            const cross = await getCross(codigo);
+            cross.invites = (cross.invites || []).filter((i) => i.userId !== user.id);
+            if (saved) {
+              cross.invites.push({
+                userId: user.id, nome: firstName(user.ident.nome), nomeFantasia: user.ident.nomeFantasia, ts: now(),
+              });
+            }
+            await saveCross(codigo, cross);
+          });
         }
         await logActivity(st, `${saved ? 'Salvou' : 'Removeu'} o código ${codigo} ${saved ? 'em' : 'de'} "${FOLDER_LABELS[folder]}".`);
         await saveState(st);
@@ -347,10 +526,15 @@ module.exports = async (req, res) => {
       }
       case 'listMyFolders': {
         const st = await loadState();
-        const participants = await kvGetJson('panel:participants', {});
         const out = {};
         for (const f of FOLDERS) {
-          out[f] = (st.folders[f] || []).map((c) => participants[c]).filter(Boolean).map(cardResumo);
+          const lista = [];
+          for (const c of st.folders[f] || []) {
+            if (await isTombstoned(c)) continue;
+            const p = await getParticipant(c);
+            if (p) lista.push(cardResumo(p));
+          }
+          out[f] = lista;
         }
         return send(200, { ok: true, folders: out, labels: FOLDER_LABELS });
       }
@@ -364,38 +548,45 @@ module.exports = async (req, res) => {
       }
       case 'setReservation': {
         const codigo = String(body.codigo || '').trim();
-        const participants = await kvGetJson('panel:participants', {});
-        if (!participants[codigo]) return send(404, { error: 'Participante não encontrado.' });
-        const cross = await loadCross();
-        const donoId = cross.reservations[codigo] || null;
-        // Nome público de quem detém a reserva (1º nome + nome fantasia da
-        // identificação salva), para nomear na recusa: "Danilo · Empresa X".
-        const dono = donoId ? users[donoId] : null;
-        const donoNome = dono && dono.ident ? firstName(dono.ident.nome) : (dono ? dono.label : '');
-        const donoFantasia = dono && dono.ident ? dono.ident.nomeFantasia : '';
-        const donoRotulo = donoFantasia ? `${donoNome} · ${donoFantasia}` : donoNome;
-        if (body.on) {
-          // TRAVA DA RESERVA: candidato já reservado por OUTRO não pode ser
-          // roubado em silêncio — recusa nomeando quem detém a reserva.
-          if (donoId && donoId !== user.id) {
-            return send(409, { error: `Candidato já reservado para ${donoRotulo}. Só quem reservou (ou o Augusto, admin) pode liberar.` });
+        if (await isTombstoned(codigo)) return send(404, { error: 'Participante não encontrado.' });
+        const p = await getParticipant(codigo);
+        if (!p) return send(404, { error: 'Participante não encontrado.' });
+        // A checagem e a escrita acontecem dentro da trava do código: duas
+        // reservas simultâneas no mesmo candidato não se atropelam.
+        const resultado = await withLock(`cross:${codigo}`, async () => {
+          const cross = await getCross(codigo);
+          const donoId = cross.reservation || null;
+          // Nome público de quem detém a reserva (1º nome + nome fantasia da
+          // identificação salva), para nomear na recusa: "Danilo · Empresa X".
+          const dono = donoId ? await getUser(donoId) : null;
+          const donoNome = dono && dono.ident ? firstName(dono.ident.nome) : (dono ? dono.label : '');
+          const donoFantasia = dono && dono.ident ? dono.ident.nomeFantasia : '';
+          const donoRotulo = donoFantasia ? `${donoNome} · ${donoFantasia}` : donoNome;
+          if (body.on) {
+            // TRAVA DA RESERVA: candidato já reservado por OUTRO não pode ser
+            // roubado em silêncio — recusa nomeando quem detém a reserva.
+            if (donoId && donoId !== user.id) {
+              return { status: 409, error: `Candidato já reservado para ${donoRotulo}. Só quem reservou (ou o Augusto, admin) pode liberar.` };
+            }
+            cross.reservation = user.id;
+          } else {
+            if (!donoId) return { status: 404, error: 'Esse candidato não está reservado.' };
+            // Liberar: só quem reservou OU o admin (Augusto). A liberação apaga
+            // a reserva e o candidato volta à base normal.
+            if (donoId !== user.id && user.role !== 'admin') {
+              return { status: 403, error: `Só quem reservou pode liberar esta reserva — ela é de ${donoRotulo}.` };
+            }
+            cross.reservation = null;
           }
-          cross.reservations[codigo] = user.id;
-        } else {
-          if (!donoId) return send(404, { error: 'Esse candidato não está reservado.' });
-          // Liberar: só quem reservou OU o admin (Augusto). A liberação apaga
-          // a reserva e o candidato volta à base normal.
-          if (donoId !== user.id && user.role !== 'admin') {
-            return send(403, { error: `Só quem reservou pode liberar esta reserva — ela é de ${donoRotulo}.` });
-          }
-          delete cross.reservations[codigo];
-        }
-        await kvSetJson('panel:cross', cross);
+          await saveCross(codigo, cross);
+          return { status: 200, donoId, donoRotulo };
+        });
+        if (resultado.status !== 200) return send(resultado.status, { error: resultado.error });
         const st = await loadState();
         await logActivity(st, body.on
           ? `Reservou o código ${codigo} para o seu departamento.`
-          : (donoId !== user.id
-            ? `Liberou a reserva do código ${codigo} (era de ${donoRotulo}).`
+          : (resultado.donoId !== user.id
+            ? `Liberou a reserva do código ${codigo} (era de ${resultado.donoRotulo}).`
             : `Liberou a reserva do código ${codigo}.`));
         await saveState(st);
         return send(200, { ok: true });
@@ -411,25 +602,32 @@ module.exports = async (req, res) => {
         if (!['CLT', 'PJ'].includes(hiring.regime) || !hiring.unidade || !hiring.equipe || !hiring.setor) {
           return send(400, { error: 'Preencha regime (CLT ou PJ), unidade, equipe e setor/cargo.' });
         }
-        const cross = await loadCross();
-        cross.hirings[codigo] = {
-          ...hiring, userId: user.id, nome: firstName(user.ident.nome),
-          nomeFantasia: user.ident.nomeFantasia, ts: now(),
-        };
-        await kvSetJson('panel:cross', cross);
+        const gravado = await withLock(`cross:${codigo}`, async () => {
+          const cross = await getCross(codigo);
+          cross.hiring = {
+            ...hiring, userId: user.id, nome: firstName(user.ident.nome),
+            nomeFantasia: user.ident.nomeFantasia, ts: now(),
+          };
+          await saveCross(codigo, cross);
+          return cross.hiring;
+        });
         const st = await loadState();
         await logActivity(st, `Registrou contratação do código ${codigo} (${hiring.regime}).`);
         await saveState(st);
-        return send(200, { ok: true, hiring: cross.hirings[codigo] });
+        return send(200, { ok: true, hiring: gravado });
       }
       case 'removeHiring': {
         const codigo = String(body.codigo || '').trim();
-        const cross = await loadCross();
-        const h = cross.hirings[codigo];
-        if (!h) return send(404, { error: 'Não há contratação registrada para esse código.' });
-        if (h.userId !== user.id) return send(403, { error: 'Só quem registrou a contratação pode desfazer.' });
-        delete cross.hirings[codigo];
-        await kvSetJson('panel:cross', cross);
+        const resultado = await withLock(`cross:${codigo}`, async () => {
+          const cross = await getCross(codigo);
+          const h = cross.hiring;
+          if (!h) return { status: 404, error: 'Não há contratação registrada para esse código.' };
+          if (h.userId !== user.id) return { status: 403, error: 'Só quem registrou a contratação pode desfazer.' };
+          cross.hiring = null;
+          await saveCross(codigo, cross);
+          return { status: 200 };
+        });
+        if (resultado.status !== 200) return send(resultado.status, { error: resultado.error });
         const st = await loadState();
         await logActivity(st, `Desfez o registro de contratação do código ${codigo}.`);
         await saveState(st);
@@ -441,20 +639,25 @@ module.exports = async (req, res) => {
       }
       case 'adminListUsers': {
         if (user.role !== 'admin') return send(403, { error: 'Só o Augusto (admin).' });
-        const list = Object.values(users).map((u) => ({
-          id: u.id, label: u.label, role: u.role, blocked: Boolean(u.blocked),
-          ident: u.ident ? { nome: u.ident.nome, nomeFantasia: u.ident.nomeFantasia } : null,
-        }));
+        const ids = await listUserIds();
+        const list = [];
+        for (const id of ids) {
+          const u = await getUser(id);
+          if (!u) continue;
+          list.push({
+            id: u.id, label: u.label, role: u.role, blocked: Boolean(u.blocked),
+            ident: u.ident ? { nome: u.ident.nome, nomeFantasia: u.ident.nomeFantasia } : null,
+          });
+        }
         return send(200, { ok: true, users: list });
       }
       case 'adminSetBlocked': {
         if (user.role !== 'admin') return send(403, { error: 'Só o Augusto (admin).' });
-        const target = users[String(body.userId || '')];
+        const target = await getUser(String(body.userId || ''));
         if (!target) return send(404, { error: 'Usuário não encontrado.' });
         if (target.role === 'admin') return send(400, { error: 'Não dá para bloquear o admin.' });
         target.blocked = Boolean(body.blocked);
-        users[target.id] = target;
-        await kvSetJson('panel:users', users);
+        await saveUser(target);
         const st = await loadState();
         await logActivity(st, `${target.blocked ? 'Bloqueou' : 'Desbloqueou'} o usuário ${target.label}.`);
         await saveState(st);
