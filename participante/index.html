@@ -42,6 +42,7 @@
   button.perigo{background:var(--vermelho);color:#fff}
   .interruptor{display:flex;gap:10px;align-items:flex-start;background:#fffdf4;border:1px solid var(--borda);border-radius:12px;padding:12px;margin-top:12px}
   .interruptor input{width:24px;height:24px;flex:0 0 auto;margin-top:2px}
+  .passo{display:inline-block;background:var(--azul);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
   @media (max-width:560px){ header h1{font-size:22px} }
 </style>
 </head>
@@ -52,23 +53,42 @@
   <div class="selo">Chance na Vaga — uma parceria com a LA Brasil · Apoio: Augusto na Mídia</div>
 </header>
 <main>
-  <!-- CONSULTA -->
+  <!-- ACESSO COM CONFIRMAÇÃO DO CELULAR -->
   <section id="tela-consulta" class="cartao">
-    <h2>Já participou e tem seu código? 👉 Acompanhe seu andamento</h2>
-    <p class="muted">Digite o seu código de participação e o celular que você cadastrou (o mesmo do seu currículo). Só você, com os dois juntos, consegue ver o seu andamento.</p>
-    <label for="codigo">Seu código de participação</label>
-    <input id="codigo" inputmode="numeric" autocomplete="off" placeholder="Ex.: 5056" />
-    <label for="celular">Celular cadastrado (com DDD)</label>
-    <input id="celular" inputmode="tel" autocomplete="tel" placeholder="Ex.: 11 99999-0000" />
-    <div id="erro-consulta"></div>
-    <p style="margin-top:14px"><button id="btn-consultar" class="dourado">Ver meu andamento</button></p>
-    <button class="linha-toque" id="abre-recuperar" type="button">Não lembra o seu código? Toque aqui</button>
-    <div id="bloco-recuperar" class="escondido">
-      <label for="celular-recuperar">Digite o celular do seu currículo</label>
-      <input id="celular-recuperar" inputmode="tel" placeholder="Ex.: 11 99999-0000" />
-      <div id="erro-recuperar"></div>
-      <p style="margin-top:12px"><button id="btn-recuperar" class="cinza" type="button">Encontrar meu código</button></p>
-      <div id="ok-recuperar"></div>
+    <h2>Já participou? 👉 Acompanhe seu andamento</h2>
+    <p class="muted">Para proteger os seus dados, primeiro a gente confirma que o celular é seu: você recebe um <strong>código de confirmação</strong> no seu celular e digita ele aqui. Só depois disso o seu andamento aparece — e só para você.</p>
+
+    <div id="passo-1">
+      <p><span class="passo">Passo 1</span></p>
+      <label for="celular">Celular cadastrado (com DDD) — o mesmo do seu currículo</label>
+      <input id="celular" inputmode="tel" autocomplete="tel" placeholder="Ex.: 11 99999-0000" />
+      <div id="erro-passo1"></div>
+      <p style="margin-top:14px"><button id="btn-enviar-codigo" class="dourado" type="button">Receber código de confirmação</button></p>
+    </div>
+
+    <div id="passo-2" class="escondido">
+      <p><span class="passo">Passo 2</span></p>
+      <p class="muted">Enviamos um código de 6 dígitos para o seu celular. Ele vale por 10 minutos.</p>
+      <label for="codigo-confirmacao">Código de confirmação</label>
+      <input id="codigo-confirmacao" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Ex.: 123456" />
+      <div id="erro-passo2"></div>
+      <p style="margin-top:14px"><button id="btn-confirmar" class="dourado" type="button">Confirmar</button></p>
+    </div>
+
+    <div id="passo-3" class="escondido">
+      <div class="ok">✅ Celular confirmado! Agora é só informar o seu código de participação.</div>
+      <p><span class="passo">Passo 3</span></p>
+      <label for="codigo">Seu código de participação</label>
+      <input id="codigo" inputmode="numeric" autocomplete="off" placeholder="Ex.: 5056" />
+      <div id="erro-consulta"></div>
+      <p style="margin-top:14px"><button id="btn-consultar" class="dourado" type="button">Ver meu andamento</button></p>
+      <button class="linha-toque" id="abre-recuperar" type="button">Não lembra o seu código? Toque aqui</button>
+      <div id="bloco-recuperar" class="escondido">
+        <p class="muted">Como o seu celular já está confirmado, a gente mostra o seu código aqui mesmo:</p>
+        <div id="erro-recuperar"></div>
+        <p style="margin-top:12px"><button id="btn-recuperar" class="cinza" type="button">Mostrar meu código</button></p>
+        <div id="ok-recuperar"></div>
+      </div>
     </div>
   </section>
 
@@ -103,7 +123,7 @@
       <div class="perigo-zona">
         <button class="perigo-link" id="btn-excluir-abre" type="button">Excluir meus dados</button>
         <div id="bloco-excluir" class="escondido">
-          <p class="pequeno" style="color:#8c1f1f">Atenção: excluir apaga <strong>tudo</strong> o que é seu aqui — suas participações e todos os registros ligados ao seu código nas empresas parceiras (consultas, pastas, convites e observações). Não dá para desfazer. O seu código deixa de existir e você perde a prioridade de quem participou.</p>
+          <p class="pequeno" style="color:#8c1f1f">Atenção: excluir apaga <strong>tudo</strong> o que é seu aqui — suas participações e todos os registros ligados ao seu código nas empresas parceiras (consultas, pastas, convites e observações). A exclusão é <strong>definitiva</strong>: nem uma nova sincronização da base traz os dados de volta. Não dá para desfazer.</p>
           <button id="btn-excluir-confirma" class="perigo" type="button">Entendi — excluir meus dados</button>
           <div id="erro-excluir"></div>
         </div>
@@ -113,7 +133,7 @@
 </main>
 <script>
   const $ = (id) => document.getElementById(id);
-  let sessao = { codigo: '', celular: '' };
+  let sessao = { token: '', codigo: '' };
 
   async function api(action, extra) {
     const resp = await fetch('/api/participante', {
@@ -122,29 +142,76 @@
       body: JSON.stringify({ action, ...extra }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error || 'Algo deu errado. Tente de novo.');
+    if (!resp.ok) {
+      const e = new Error(data.error || 'Algo deu errado. Tente de novo.');
+      e.precisaConfirmar = Boolean(data.precisaConfirmar);
+      throw e;
+    }
     return data;
   }
-  function erro(el, msg) { el.innerHTML = msg ? `<div class="erro">${msg}</div>` : ''; }
+  function esc(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
+  function erro(el, msg) { el.innerHTML = msg ? `<div class="erro">${esc(msg)}</div>` : ''; }
   function okMsg(el, msg) { el.innerHTML = msg ? `<div class="ok">${msg}</div>` : ''; }
   function fmtData(iso) {
     const d = new Date(iso);
     if (isNaN(d)) return iso || '';
     return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
-  function esc(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
+  function sessaoExpirou() {
+    sessao = { token: '', codigo: '' };
+    try { sessionStorage.removeItem('part_token'); } catch (e) {}
+    $('tela-resultado').classList.add('escondido');
+    $('tela-consulta').classList.remove('escondido');
+    $('passo-3').classList.add('escondido');
+    $('passo-2').classList.add('escondido');
+    $('passo-1').classList.remove('escondido');
+    erro($('erro-passo1'), 'A confirmação venceu. Peça um código novo para continuar.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  $('btn-enviar-codigo').addEventListener('click', async () => {
+    erro($('erro-passo1'), '');
+    const btn = $('btn-enviar-codigo');
+    btn.disabled = true;
+    try {
+      await api('solicitarConfirmacao', { celular: $('celular').value.trim() });
+      $('passo-1').classList.add('escondido');
+      $('passo-2').classList.remove('escondido');
+      $('codigo-confirmacao').focus();
+    } catch (e) { erro($('erro-passo1'), e.message); }
+    btn.disabled = false;
+  });
+
+  $('btn-confirmar').addEventListener('click', async () => {
+    erro($('erro-passo2'), '');
+    const btn = $('btn-confirmar');
+    btn.disabled = true;
+    try {
+      const r = await api('confirmarCodigo', {
+        celular: $('celular').value.trim(),
+        codigo: $('codigo-confirmacao').value.trim(),
+      });
+      sessao.token = r.token;
+      try { sessionStorage.setItem('part_token', r.token); } catch (e) {}
+      $('passo-2').classList.add('escondido');
+      $('passo-3').classList.remove('escondido');
+      $('codigo').focus();
+    } catch (e) { erro($('erro-passo2'), e.message); }
+    btn.disabled = false;
+  });
 
   $('btn-consultar').addEventListener('click', async () => {
     erro($('erro-consulta'), '');
     const codigo = $('codigo').value.trim();
-    const celular = $('celular').value.trim();
     const btn = $('btn-consultar');
     btn.disabled = true;
     try {
-      const r = await api('consultar', { codigo, celular });
-      sessao = { codigo, celular };
+      const r = await api('consultar', { token: sessao.token, codigo });
+      sessao.codigo = codigo;
       mostrar(r);
-    } catch (e) { erro($('erro-consulta'), e.message); }
+    } catch (e) {
+      if (e.precisaConfirmar) { sessaoExpirou(); } else { erro($('erro-consulta'), e.message); }
+    }
     btn.disabled = false;
   });
 
@@ -152,10 +219,12 @@
   $('btn-recuperar').addEventListener('click', async () => {
     erro($('erro-recuperar'), ''); okMsg($('ok-recuperar'), '');
     try {
-      const r = await api('recuperarCodigo', { celular: $('celular-recuperar').value.trim() });
-      okMsg($('ok-recuperar'), `${esc(r.primeiroNome)}, seu código é <strong>${esc(r.codigo)}</strong>. Anote ele e use na consulta aqui em cima, junto com o seu celular.`);
+      const r = await api('recuperarCodigo', { token: sessao.token });
+      okMsg($('ok-recuperar'), `${esc(r.primeiroNome)}, seu código é <strong>${esc(r.codigo)}</strong>. Anote ele e use na consulta aqui em cima.`);
       $('codigo').value = r.codigo;
-    } catch (e) { erro($('erro-recuperar'), e.message); }
+    } catch (e) {
+      if (e.precisaConfirmar) { sessaoExpirou(); } else { erro($('erro-recuperar'), e.message); }
+    }
   });
 
   function mostrar(r) {
@@ -184,18 +253,24 @@
   $('avisos').addEventListener('change', async () => {
     okMsg($('ok-avisos'), '');
     try {
-      const r = await api('salvarAvisos', { ...sessao, avisos: $('avisos').checked });
+      const r = await api('salvarAvisos', { token: sessao.token, codigo: sessao.codigo, avisos: $('avisos').checked });
       okMsg($('ok-avisos'), r.avisosCelular
         ? 'Preferência guardada! Quando o serviço de avisos for ligado, você será avisado das novidades importantes.'
         : 'Preferência desligada. Você continua podendo acompanhar tudo por aqui.');
-    } catch (e) { erro($('ok-avisos'), e.message); }
+    } catch (e) {
+      if (e.precisaConfirmar) { sessaoExpirou(); } else { erro($('ok-avisos'), e.message); }
+    }
   });
 
   $('btn-sair').addEventListener('click', () => {
-    sessao = { codigo: '', celular: '' };
-    $('codigo').value = ''; $('celular').value = '';
+    sessao = { token: '', codigo: '' };
+    try { sessionStorage.removeItem('part_token'); } catch (e) {}
+    $('codigo').value = ''; $('celular').value = ''; $('codigo-confirmacao').value = '';
     $('tela-resultado').classList.add('escondido');
     $('tela-consulta').classList.remove('escondido');
+    $('passo-3').classList.add('escondido');
+    $('passo-2').classList.add('escondido');
+    $('passo-1').classList.remove('escondido');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
@@ -205,11 +280,26 @@
     const btn = $('btn-excluir-confirma');
     btn.disabled = true;
     try {
-      await api('excluirMeusDados', { ...sessao, confirmar: true });
-      document.querySelector('main').innerHTML = `<div class="cartao"><h2>Pronto — seus dados foram excluídos</h2><p class="muted">Apagamos suas participações e todos os registros ligados ao seu código. Se um dia quiser participar de novo, é só fazer uma participação nova na página do Desafio das Profissões. Obrigado e boa sorte! 🍀</p></div>`;
+      await api('excluirMeusDados', { token: sessao.token, codigo: sessao.codigo, confirmar: true });
+      sessao = { token: '', codigo: '' };
+      try { sessionStorage.removeItem('part_token'); } catch (e) {}
+      document.querySelector('main').innerHTML = `<div class="cartao"><h2>Pronto — seus dados foram excluídos</h2><p class="muted">Apagamos suas participações e todos os registros ligados ao seu código, de forma definitiva. Se um dia quiser participar de novo, é só fazer uma participação nova na página do Desafio das Profissões — você vai receber um código novo. Obrigado e boa sorte! 🍀</p></div>`;
       window.scrollTo({ top: 0 });
-    } catch (e) { erro($('erro-excluir'), e.message); btn.disabled = false; }
+    } catch (e) {
+      if (e.precisaConfirmar) { sessaoExpirou(); } else { erro($('erro-excluir'), e.message); btn.disabled = false; }
+    }
   });
+
+  // Se já houver uma sessão de confirmação viva neste aparelho, pula para o passo 3.
+  (function () {
+    let t = '';
+    try { t = sessionStorage.getItem('part_token') || ''; } catch (e) {}
+    if (t) {
+      sessao.token = t;
+      $('passo-1').classList.add('escondido');
+      $('passo-3').classList.remove('escondido');
+    }
+  })();
 </script>
 </body>
 </html>
